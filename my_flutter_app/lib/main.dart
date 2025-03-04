@@ -30,6 +30,8 @@ class App extends StatelessWidget {
       initialRoute: 'a',
       routes: {
         'a': (context) => HomePage(),
+        'b': (context) => Page2(),
+        'c': (context) => Page3(),
       },
     );
   }
@@ -43,6 +45,34 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.grey.shade400,
       appBar:CustomAppBar(title: "CaloriCounter"),
+      bottomNavigationBar: CustomNavigation(),
+
+    );
+  }
+}
+
+class Page2 extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    var provider = Provider.of<AppProvider>(context);
+
+    return Scaffold(
+      backgroundColor: Colors.grey.shade400,
+      appBar:CustomAppBar(title: "Counter"),
+      bottomNavigationBar: CustomNavigation(),
+
+    );
+  }
+}
+
+class Page3 extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    var provider = Provider.of<AppProvider>(context);
+
+    return Scaffold(
+      backgroundColor: Colors.grey.shade400,
+      appBar:CustomAppBar(title: "Calori"),
       bottomNavigationBar: CustomNavigation(),
 
     );
@@ -98,6 +128,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => Size.fromHeight(60.0);
 }
+
 
 class CustomNavigation extends StatelessWidget {
   @override
