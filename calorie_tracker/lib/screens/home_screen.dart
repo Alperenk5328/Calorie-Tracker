@@ -94,10 +94,19 @@ class _HomeScreenState extends State<HomeScreen> {
         .where('mealType', isEqualTo: mealType)
         .orderBy('timestamp', descending: true)
         .snapshots()
-        .map((snapshot) =>
-        snapshot.docs.map((doc) => doc.data()).toList());
+        .map((snapshot) {
+          try {
+            return snapshot.docs.map((doc) {
+              final data = doc.data();
+              data['id'] = doc.id;
+              return data;
+            }).toList();
+          } catch (e) {
+            print('Error mapping food data: $e');
+            return [];
+          }
+        });
   }
-
 
   Future<void> _addSnackFood(Map<String, dynamic> food) async {
     setState(() => _isLoading = true);
@@ -164,9 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: StreamBuilder<QuerySnapshot>(
                         stream: FirebaseFirestore.instance
                             .collection('foods')
-                            .where('foodName', isGreaterThanOrEqualTo: query)
-                            .where('foodName', isLessThan: query + '\\uf8ff')
-                            .limit(10)
+                            .where('foodName', isEqualTo: query)
                             .snapshots(),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
@@ -304,20 +311,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: Text("${food['foodName']}"),
                     subtitle: Text("${food['calories']} kalori"),
                     trailing: IconButton(
-                      icon: Icon(Icons.delete, color: Colors.red),
-                      onPressed: () {
-                        FirebaseFirestore.instance
-                            .collection('user_foods')
-                            .where('userId',
-                            isEqualTo: FirebaseAuth.instance.currentUser?.uid)
-                            .where('foodName', isEqualTo: food['foodName'])
-                            .where('mealType', isEqualTo: title)
-                            .get()
-                            .then((snapshot) {
-                          for (var doc in snapshot.docs) {
-                            doc.reference.delete();
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () async {
+                        try {
+                          await FirebaseFirestore.instance
+                              .collection('user_foods')
+                              .doc(food['id'])
+                              .delete();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text("${food['foodName']} silindi")),
+                            );
                           }
-                        });
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text("Hata: Yemek silinemedi - ${e.toString()}")),
+                            );
+                          }
+                        }
                       },
                     ),
                   );
