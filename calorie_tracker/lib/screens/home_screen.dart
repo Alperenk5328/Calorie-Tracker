@@ -12,7 +12,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = false;
 
-  Future<void> _addFood(Map<String, dynamic> food) async {
+  Future<void> _addBreakfastFood(Map<String, dynamic> food) async {
     setState(() => _isLoading = true);
     try {
       final user = FirebaseAuth.instance.currentUser;
@@ -21,6 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
           'userId': user.uid,
           'foodName': food['foodName'],
           'calories': food['calories'],
+          'mealType': "Kahvaltı",
           'timestamp': FieldValue.serverTimestamp(),
         });
       }
@@ -35,7 +36,95 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _showFoodDialog() async {
+  Future<void> _addLunchFood(Map<String, dynamic> food) async {
+    setState(() => _isLoading = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseFirestore.instance.collection('user_foods').add({
+          'userId': user.uid,
+          'foodName': food['foodName'],
+          'calories': food['calories'],
+          'mealType': "Öğle Yemeği",
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _addDinnerFood(Map<String, dynamic> food) async {
+    setState(() => _isLoading = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseFirestore.instance.collection('user_foods').add({
+          'userId': user.uid,
+          'foodName': food['foodName'],
+          'calories': food['calories'],
+          'mealType': "Akşam Yemeği",
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Stream<List<Map<String, dynamic>>> _getFoodsByMealType(String mealType) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Stream.value([]);
+
+    return FirebaseFirestore.instance
+        .collection('user_foods')
+        .where('userId', isEqualTo: user.uid)
+        .where('mealType', isEqualTo: mealType)
+        .orderBy('timestamp', descending: true)
+        .snapshots()
+        .map((snapshot) =>
+        snapshot.docs.map((doc) => doc.data()).toList());
+  }
+
+
+  Future<void> _addSnackFood(Map<String, dynamic> food) async {
+    setState(() => _isLoading = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseFirestore.instance.collection('user_foods').add({
+          'userId': user.uid,
+          'foodName': food['foodName'],
+          'calories': food['calories'],
+          'mealType': "Aperatif",
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _showFoodDialog(String mealType,
+      Future<void> Function(Map<String, dynamic>) addFoodFunction) async {
     final TextEditingController searchController = TextEditingController();
     final ValueNotifier<String> searchQuery = ValueNotifier<String>("");
 
@@ -43,8 +132,10 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text("Yemek Seç veya Ekle", style: TextStyle(fontWeight: FontWeight.bold)),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16)),
+          title: Text("$mealType Seç veya Ekle",
+              style: TextStyle(fontWeight: FontWeight.bold)),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
@@ -55,7 +146,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   decoration: InputDecoration(
                     labelText: "Yemek Ara",
                     prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   onChanged: (value) => searchQuery.value = value.trim(),
                 ),
@@ -64,7 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   valueListenable: searchQuery,
                   builder: (context, query, _) {
                     if (query.isEmpty) {
-                      return const Center(child: Text("Aramak için bir şeyler yazın"));
+                      return const Center(child: Text(
+                          "Aramak için bir şeyler yazın"));
                     }
                     return SizedBox(
                       height: 300,
@@ -76,33 +169,44 @@ class _HomeScreenState extends State<HomeScreen> {
                             .limit(10)
                             .snapshots(),
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState == ConnectionState.waiting) {
-                            return const Center(child: CircularProgressIndicator());
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const Center(
+                                child: CircularProgressIndicator());
                           }
                           if (snapshot.hasError) {
-                            return Center(child: Text('Hata: ${snapshot.error}'));
+                            return Center(
+                                child: Text('Hata: ${snapshot.error}'));
                           }
                           final foods = snapshot.data?.docs ?? [];
                           if (foods.isEmpty) {
-                            return const Center(child: Text("Sonuç bulunamadı."));
+                            return const Center(
+                                child: Text("Sonuç bulunamadı."));
                           }
                           return ListView.builder(
                             shrinkWrap: true,
                             itemCount: foods.length,
                             itemBuilder: (context, index) {
-                              var food = foods[index].data() as Map<String, dynamic>;
+                              var food = foods[index].data() as Map<
+                                  String,
+                                  dynamic>;
                               return Card(
                                 elevation: 3,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
                                 child: ListTile(
-                                  title: Text('${food['foodName']} - ${food['calories']} kalori'),
+                                  title: Text(
+                                      '${food['foodName']} - ${food['calories']} kalori'),
                                   trailing: IconButton(
-                                    icon: const Icon(Icons.add, color: Colors.green),
+                                    icon: const Icon(
+                                        Icons.add, color: Colors.green),
                                     onPressed: () async {
-                                      await _addFood(food);
+                                      await addFoodFunction(food);
                                       Navigator.pop(context);
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text("${food['foodName']} eklendi")),
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(content: Text(
+                                            "${food['foodName']} eklendi")),
                                       );
                                     },
                                   ),
@@ -137,7 +241,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kalori Takip', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+            'Kalori Takip', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(icon: const Icon(Icons.logout), onPressed: _signOut),
         ],
@@ -145,29 +250,82 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildMealCard("Kahvaltı", Icons.wb_sunny, Colors.amber),
-          _buildMealCard("Öğle Yemeği", Icons.lunch_dining, Colors.blue),
-          _buildMealCard("Akşam Yemeği", Icons.dinner_dining, Colors.orange),
-          _buildMealCard("Aperatifler/Diğer", Icons.fastfood, Colors.purple),
+          _buildMealCard(
+              "Kahvaltı", Icons.wb_sunny, Colors.amber, _addBreakfastFood),
+          _buildMealCard(
+              "Öğle Yemeği", Icons.lunch_dining, Colors.blue, _addLunchFood),
+          _buildMealCard("Akşam Yemeği", Icons.dinner_dining, Colors.orange,
+              _addDinnerFood),
+          _buildMealCard("Aperatifler/Diğer", Icons.fastfood, Colors.purple,
+              _addSnackFood),
         ],
       ),
     );
   }
 
-  Widget _buildMealCard(String title, IconData icon, Color color) {
+  Widget _buildMealCard(String title, IconData icon, Color color,
+      Future<void> Function(Map<String, dynamic>) addFoodFunction) {
     return Card(
       elevation: 5,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withOpacity(0.2),
-          child: Icon(icon, color: color),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        trailing: IconButton(
-          icon: const Icon(Icons.add, color: Colors.green),
-          onPressed: _showFoodDialog,
-        ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: color.withOpacity(0.2),
+              child: Icon(icon, color: color),
+            ),
+            title: Text(
+                title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            trailing: IconButton(
+              icon: const Icon(Icons.add, color: Colors.green),
+              onPressed: () => _showFoodDialog(title, addFoodFunction),
+            ),
+          ),
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _getFoodsByMealType(title),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Center(child: Text("Hata: ${snapshot.error}"));
+              }
+              final foods = snapshot.data ?? [];
+              if (foods.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(8.0),
+                  child: Text("Henüz eklenen bir yemek yok."),
+                );
+              }
+              return Column(
+                children: foods.map((food) {
+                  return ListTile(
+                    title: Text("${food['foodName']}"),
+                    subtitle: Text("${food['calories']} kalori"),
+                    trailing: IconButton(
+                      icon: Icon(Icons.delete, color: Colors.red),
+                      onPressed: () {
+                        FirebaseFirestore.instance
+                            .collection('user_foods')
+                            .where('userId',
+                            isEqualTo: FirebaseAuth.instance.currentUser?.uid)
+                            .where('foodName', isEqualTo: food['foodName'])
+                            .where('mealType', isEqualTo: title)
+                            .get()
+                            .then((snapshot) {
+                          for (var doc in snapshot.docs) {
+                            doc.reference.delete();
+                          }
+                        });
+                      },
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
