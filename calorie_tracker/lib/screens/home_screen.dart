@@ -14,7 +14,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _addFood(Map<String, dynamic> food) async {
     setState(() => _isLoading = true);
-
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
@@ -26,133 +25,105 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hata: ${e.toString()}')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}')),
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   Future<void> _showFoodDialog() async {
-  TextEditingController searchController = TextEditingController();
-  ValueNotifier<String> searchQuery = ValueNotifier<String>("");
-
-  showDialog(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: const Text("Yemek Seç veya Ekle"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Arama kutusu
-            TextField(
-              controller: searchController,
-              decoration: const InputDecoration(
-                labelText: "Yemek Ara",
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: (value) => searchQuery.value = value.toLowerCase(),
-            ),
-            const SizedBox(height: 10),
-            // Arama sonuçlarını gösteren StreamBuilder
-            Expanded(
-              child: ValueListenableBuilder<String>(
-                valueListenable: searchQuery,
-                builder: (context, query, _) {
-                  return StreamBuilder<QuerySnapshot>(
-                    stream: (query.isEmpty)
-                        ? FirebaseFirestore.instance.collection('foods').limit(5).snapshots()
-                        : FirebaseFirestore.instance
-                            .collection('foods')
-                            .where('foodName', isGreaterThanOrEqualTo: query)
-                            .where('foodName', isLessThan: query + 'z')
-                            .snapshots(),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      if (snapshot.hasError) {
-                        return Center(child: Text('Hata: ${snapshot.error.toString()}'));
-                      }
-                      final foods = snapshot.data?.docs ?? [];
-                      if (foods.isEmpty) {
-                        return const Center(child: Text("Sonuç bulunamadı."));
-                      }
-                      return ListView.builder(
-                        itemCount: foods.length,
-                        itemBuilder: (context, index) {
-                          var food = foods[index].data() as Map<String, dynamic>;
-                          return ListTile(
-                            title: Text('${food['foodName']} - ${food['calories']} kalori'),
-                            trailing: IconButton(
-                              icon: _isLoading ? const CircularProgressIndicator() : const Icon(Icons.add),
-                              onPressed: () {
-                                _addFood(food);
-                                Navigator.pop(context);
-                              },
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-
-  Future<void> _showManualFoodDialog() async {
-    final TextEditingController nameController = TextEditingController();
-    final TextEditingController calorieController = TextEditingController();
+    final TextEditingController searchController = TextEditingController();
+    final ValueNotifier<String> searchQuery = ValueNotifier<String>("");
 
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text("Manuel Yemek Ekle"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: "Yemek Adı"),
-              ),
-              TextField(
-                controller: calorieController,
-                decoration: const InputDecoration(labelText: "Kalori"),
-                keyboardType: TextInputType.number,
-              ),
-            ],
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text("Yemek Seç veya Ekle", style: TextStyle(fontWeight: FontWeight.bold)),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: searchController,
+                  decoration: InputDecoration(
+                    labelText: "Yemek Ara",
+                    prefixIcon: const Icon(Icons.search),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onChanged: (value) => searchQuery.value = value.trim(),
+                ),
+                const SizedBox(height: 10),
+                ValueListenableBuilder<String>(
+                  valueListenable: searchQuery,
+                  builder: (context, query, _) {
+                    if (query.isEmpty) {
+                      return const Center(child: Text("Aramak için bir şeyler yazın"));
+                    }
+                    return SizedBox(
+                      height: 300,
+                      child: StreamBuilder<QuerySnapshot>(
+                        stream: FirebaseFirestore.instance
+                            .collection('foods')
+                            .where('foodName', isGreaterThanOrEqualTo: query)
+                            .where('foodName', isLessThan: query + '\\uf8ff')
+                            .limit(10)
+                            .snapshots(),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
+                            return const Center(child: CircularProgressIndicator());
+                          }
+                          if (snapshot.hasError) {
+                            return Center(child: Text('Hata: ${snapshot.error}'));
+                          }
+                          final foods = snapshot.data?.docs ?? [];
+                          if (foods.isEmpty) {
+                            return const Center(child: Text("Sonuç bulunamadı."));
+                          }
+                          return ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: foods.length,
+                            itemBuilder: (context, index) {
+                              var food = foods[index].data() as Map<String, dynamic>;
+                              return Card(
+                                elevation: 3,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                child: ListTile(
+                                  title: Text('${food['foodName']} - ${food['calories']} kalori'),
+                                  trailing: IconButton(
+                                    icon: const Icon(Icons.add, color: Colors.green),
+                                    onPressed: () async {
+                                      await _addFood(food);
+                                      Navigator.pop(context);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text("${food['foodName']} eklendi")),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("İptal"),
-            ),
-            TextButton(
-              onPressed: () {
-                if (nameController.text.isNotEmpty && calorieController.text.isNotEmpty) {
-                  _addFood({
-                    'foodName': nameController.text,
-                    'calories': int.tryParse(calorieController.text) ?? 0,
-                  });
-                  Navigator.pop(context);
-                }
-              },
-              child: const Text("Ekle"),
-            ),
-          ],
         );
       },
-    );
+    ).then((_) {
+      searchController.dispose();
+      searchQuery.dispose();
+    });
   }
 
   Future<void> _signOut() async {
@@ -164,67 +135,39 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kalori Takip'),
+        title: const Text('Kalori Takip', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(icon: const Icon(Icons.logout), onPressed: _signOut),
         ],
       ),
-      body: Column(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: ElevatedButton(
-              onPressed: _showFoodDialog,
-              child: const Text("Yemek Ekle"),
-            ),
-          ),
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('user_foods')
-                  .where('userId', isEqualTo: user?.uid)
-                  .orderBy('timestamp', descending: true)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(child: Text('Hata: ${snapshot.error.toString()}'));
-                }
-                final foods = snapshot.data?.docs ?? [];
-                if (foods.isEmpty) {
-                  return const Center(child: Text('Henüz yemek eklenmemiş'));
-                }
-                return ListView.builder(
-                  itemCount: foods.length,
-                  itemBuilder: (context, index) {
-                    final food = foods[index].data() as Map<String, dynamic>;
-                    return Card(
-                      child: ListTile(
-                        title: Text('${food['foodName']}'),
-                        subtitle: Text('${food['calories']} kalori'),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete),
-                          onPressed: () async {
-                            await FirebaseFirestore.instance
-                                .collection('user_foods')
-                                .doc(foods[index].id)
-                                .delete();
-                          },
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
+          _buildMealCard("Kahvaltı", Icons.wb_sunny, Colors.amber),
+          _buildMealCard("Öğle Yemeği", Icons.lunch_dining, Colors.blue),
+          _buildMealCard("Akşam Yemeği", Icons.dinner_dining, Colors.orange),
+          _buildMealCard("Aperatifler/Diğer", Icons.fastfood, Colors.purple),
         ],
+      ),
+    );
+  }
+
+  Widget _buildMealCard(String title, IconData icon, Color color) {
+    return Card(
+      elevation: 5,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: color.withOpacity(0.2),
+          child: Icon(icon, color: color),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        trailing: IconButton(
+          icon: const Icon(Icons.add, color: Colors.green),
+          onPressed: _showFoodDialog,
+        ),
       ),
     );
   }
