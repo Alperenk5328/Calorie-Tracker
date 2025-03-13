@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'reports_screen.dart';
+import 'setting_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -11,17 +12,21 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0; // Seçili sayfayı takip eden değişken
-  bool _isLoading = false;
+  int _selectedIndex = 0;
 
-  // Sayfa listesi
+
   final List<Widget> _pages = [
-    HomeContent(),  // Ana sayfa içeriği
-    ReportsScreen(), // Raporlar sayfası
+    HomeContent(),
+    Container(),
+    ReportsScreen(),
   ];
+
+
+  bool _isContainerVisible = false;
 
   void _onItemTapped(int index) {
     setState(() {
+      if (index == 1) return;
       _selectedIndex = index;
     });
   }
@@ -29,12 +34,81 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_selectedIndex], // Seçili sayfayı göster
+      appBar: AppBar(
+        title: const Text('Kalori Takip', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => SettingsScreen()),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          _pages[_selectedIndex], // Seçili sayfayı göster
+          Align(
+            alignment: Alignment.bottomRight,
+            child: AnimatedSwitcher(
+              duration: Duration(milliseconds: 300),
+              child: _isContainerVisible
+                  ? Container(
+                key: ValueKey("chatbotContainer"),
+                width: 300,
+                height: 400,
+                margin: EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey[50],
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.2),
+                      blurRadius: 10,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(Icons.android, size: 50, color: Colors.blue), // Android simgesi
+                    const SizedBox(height: 16),
+                    Text(
+                      "Chatbot Henüz Hazır Değil",
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        setState(() {
+                          _isContainerVisible = false;
+                        });
+                      },
+                      child: Text("Kapat"),
+                    ),
+                  ],
+                ),
+              )
+                  : SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home),
             label: 'Ana Sayfa',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.camera_alt),
+            label: 'Kamera',
+            tooltip: 'Kamera mevcut değil',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.bar_chart),
@@ -45,6 +119,14 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedItemColor: Colors.green,
         unselectedItemColor: Colors.grey,
         onTap: _onItemTapped,
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          setState(() {
+            _isContainerVisible = !_isContainerVisible;
+          });
+        },
+        child: Icon(Icons.android, size: 30), // Android simgesi
       ),
     );
   }
@@ -93,23 +175,17 @@ class _HomeContentState extends State<HomeContent> {
         .orderBy('timestamp', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            final data = doc.data();
-            data['id'] = doc.id;
-            return data;
-          }).toList();
-        });
+      return snapshot.docs.map((doc) {
+        final data = doc.data();
+        data['id'] = doc.id;
+        return data;
+      }).toList();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kalori Takip', style: TextStyle(fontWeight: FontWeight.bold)),
-        actions: [
-          IconButton(icon: const Icon(Icons.logout), onPressed: _signOut),
-        ],
-      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -139,53 +215,65 @@ class _HomeContentState extends State<HomeContent> {
               onPressed: () => _showFoodDialog(title),
             ),
           ),
-          StreamBuilder<List<Map<String, dynamic>>>(
-            stream: _getFoodsByMealType(title),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return Center(child: Text("Hata: ${snapshot.error}"));
-              }
-              final foods = snapshot.data ?? [];
-              if (foods.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(8.0),
-                  child: Text("Henüz eklenen bir yemek yok."),
-                );
-              }
-              return Column(
-                children: foods.map((food) {
-                  return ListTile(
-                    title: Text("${food['foodName']}"),
-                    subtitle: Text("${food['calories']} kalori"),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      onPressed: () async {
-                        try {
-                          await FirebaseFirestore.instance
-                              .collection('user_foods')
-                              .doc(food['id'])
-                              .delete();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text("${food['foodName']} silindi")),
-                            );
-                          }
-                        } catch (e) {
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text("Hata: Yemek silinemedi - ${e.toString()}")),
-                            );
-                          }
-                        }
-                      },
-                    ),
+          ExpansionTile(
+            title: const Text("Yemekler"),
+            children: [
+              StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _getFoodsByMealType(title),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(child: Text("Hata: ${snapshot.error}"));
+                  }
+                  final foods = snapshot.data ?? [];
+                  if (foods.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: Text("Henüz eklenen bir yemek yok."),
+                    );
+                  }
+                  return Column(
+                    children: foods.asMap().entries.map((entry) {
+                      final int index = entry.key;
+                      final food = entry.value;
+                      return Column(
+                        children: [
+                          ListTile(
+                            title: Text("${food['foodName']}"),
+                            subtitle: Text("${food['calories']} kalori"),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.red),
+                              onPressed: () async {
+                                try {
+                                  await FirebaseFirestore.instance
+                                      .collection('user_foods')
+                                      .doc(food['id'])
+                                      .delete();
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text("${food['foodName']} silindi")),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text("Hata: Yemek silinemedi - ${e.toString()}")),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                          ),
+                          if (index < foods.length - 1) const Divider(thickness: 1, color: Colors.grey),
+                        ],
+                      );
+                    }).toList(),
                   );
-                }).toList(),
-              );
-            },
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -197,7 +285,6 @@ class _HomeContentState extends State<HomeContent> {
   final ValueNotifier<String> searchQuery = ValueNotifier<String>("");
   final ValueNotifier<List<Map<String, dynamic>>> searchResults = ValueNotifier<List<Map<String, dynamic>>>([]);
 
-  // İlk harfi büyük yapan fonksiyon
   String capitalizeFirstLetter(String text) {
     if (text.isEmpty) return text;
     return text[0].toUpperCase() + text.substring(1).toLowerCase();
@@ -210,10 +297,10 @@ class _HomeContentState extends State<HomeContent> {
     }
 
     final snapshot = await FirebaseFirestore.instance
-        .collection('foods') // Yemeklerin olduğu koleksiyon
+        .collection('foods')
         .where('foodName', isGreaterThanOrEqualTo: query)
-        .where('foodName', isLessThan: query + '\uf8ff') // Arama için range oluşturuyoruz
-        .limit(5) // En fazla 5 sonuç
+        .where('foodName', isLessThan: query + '\uf8ff')
+        .limit(5)
         .get();
 
     searchResults.value = snapshot.docs.map((doc) {

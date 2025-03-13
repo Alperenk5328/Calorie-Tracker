@@ -8,7 +8,7 @@ import 'screens/login_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Firebase yapılandırması
+
   await Firebase.initializeApp(
     options: const FirebaseOptions(
       apiKey: "AIzaSyAoPfP_t0kJ7xCXUVMR1FB-MfmJNyXeB5Y",
@@ -21,9 +21,6 @@ void main() async {
       measurementId: "G-5ZR9XMBCEE",
     ),
   );
-
-  // Firestore'a JSON verisini yükle
-  //await uploadJsonToFirestore(); // İlk açılışta Firestore'a yükleme yapar
 
   runApp(const MyApp());
 }
@@ -44,7 +41,7 @@ class MyApp extends StatelessWidget {
           foregroundColor: Colors.white,
         ),
       ),
-      home: const LoginScreen(), // Giriş ekranı açılışta gösterilir
+      home: const LoginScreen(),
     );
   }
 }
