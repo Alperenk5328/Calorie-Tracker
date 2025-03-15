@@ -29,7 +29,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final snapshot = await FirebaseFirestore.instance
         .collection('user_foods')
         .where('userId', isEqualTo: user.uid)
-        .orderBy('timestamp', descending: false)
+        .orderBy('timestamp', descending: false) // İndeks gerekli!
         .get();
 
     Map<String, int> dailyCalories = {};
@@ -43,43 +43,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final date = DateFormat('yyyy-MM-dd').format(timestamp);
       final calories = (data['calories'] as num?)?.toInt() ?? 0;
 
-      // Check if this meal is today
+      dailyCalories[date] = (dailyCalories[date] ?? 0) + calories;
+
       if (date == DateFormat('yyyy-MM-dd').format(DateTime.now())) {
         totalCaloriesToday += calories;
       }
-
-      dailyCalories[date] = (dailyCalories[date] ?? 0) + calories;
     }
 
     setState(() {
       _dailyCalories = dailyCalories;
-      _selectedDate = dailyCalories.keys.isNotEmpty ? dailyCalories.keys.last : "";
+      _selectedDate = dailyCalories.keys.isNotEmpty 
+          ? (dailyCalories.keys.toList()..sort()).last 
+          : "";
       _totalCaloriesToday = totalCaloriesToday;
     });
-
-    if (_selectedDate.isNotEmpty) _fetchMealCalories();
-  }
-
-  Future<void> _fetchMealCalories() async {
-    if (_selectedDate.isEmpty) return;
-
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-
-    final snapshot = await FirebaseFirestore.instance
-        .collection('user_foods')
-        .where('userId', isEqualTo: user.uid)
-        .orderBy('timestamp', descending: false)
-        .get();
-
-    for (var doc in snapshot.docs) {
-      final data = doc.data();
-      if (!data.containsKey('timestamp') || !data.containsKey('calories') || !data.containsKey('mealType')) continue;
-
-      final date = (data['timestamp'] as Timestamp).toDate().toString().split(" ")[0];
-      final calories = (data['calories'] as num?)?.toInt() ?? 0;
-      final mealType = data['mealType'] as String;
-    }
   }
 
   @override
@@ -96,7 +73,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 BarChartData(
                   barGroups: _dailyCalories.keys.map((date) {
                     return BarChartGroupData(
-                      x: _dailyCalories.keys.toList().indexOf(date),
+                      x: _dailyCalories.keys.toList().indexWhere((d) => d == date),
                       barRods: [
                         BarChartRodData(
                           toY: _dailyCalories[date]!.toDouble(),
@@ -131,14 +108,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            // Display total calories for today
             Text(
               'Toplam Kalori (Bugün): $_totalCaloriesToday kcal',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
             DropdownButton<String>(
-              value: _selectedDate.isNotEmpty ? _selectedDate : null,
+              value: _dailyCalories.keys.contains(_selectedDate) ? _selectedDate : null,
               hint: const Text("Tarih Seç"),
               isExpanded: true,
               items: _dailyCalories.keys.map((date) {
@@ -151,7 +127,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 setState(() {
                   _selectedDate = value ?? "";
                 });
-                _fetchMealCalories();
               },
             ),
             const SizedBox(height: 10),

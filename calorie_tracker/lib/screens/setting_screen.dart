@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -8,12 +10,10 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-
-  String isim = "Ahmet Yılmaz";
-  int kilo = 70;
-  int boy = 175;
-  String profilFotoUrl = "https://www.example.com/profil-foto.jpg"; // Profil fotoğrafı URL'si
-
+  String isim = "";
+  int kilo = 0;
+  int boy = 0;
+  String profilFotoUrl = "";
 
   TextEditingController isimController = TextEditingController();
   TextEditingController kiloController = TextEditingController();
@@ -22,33 +22,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-
-    isimController.text = isim;
-    kiloController.text = kilo.toString();
-    boyController.text = boy.toString();
+    _fetchUserData();
   }
 
-  @override
-  void dispose() {
-    // Dispose controllers when not needed
-    isimController.dispose();
-    kiloController.dispose();
-    boyController.dispose();
-    super.dispose();
+  Future<void> _fetchUserData() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+    if (doc.exists) {
+      final data = doc.data()!;
+      setState(() {
+        isim = data['isim'] ?? "";
+        kilo = data['kilo'] ?? 0;
+        boy = data['boy'] ?? 0;
+        profilFotoUrl = data['profilFotoUrl'] ?? "https://www.example.com/profil-foto.jpg";
+
+        isimController.text = isim;
+        kiloController.text = kilo.toString();
+        boyController.text = boy.toString();
+      });
+    }
+  }
+
+  Future<void> _updateUserData() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final newIsim = isimController.text;
+    final newKilo = int.tryParse(kiloController.text) ?? kilo;
+    final newBoy = int.tryParse(boyController.text) ?? boy;
+
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      'isim': newIsim,
+      'kilo': newKilo,
+      'boy': newBoy,
+      'profilFotoUrl': profilFotoUrl,
+    }, SetOptions(merge: true));
+
+    setState(() {
+      isim = newIsim;
+      kilo = newKilo;
+      boy = newBoy;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Bilgiler güncellendi!')),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil Bilgileri', style: TextStyle(fontWeight: FontWeight.bold)),
-      ),
+      appBar: AppBar(title: const Text('Profil Bilgileri')),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Profil fotoğrafı
             Center(
               child: CircleAvatar(
                 radius: 50,
@@ -56,25 +87,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             SizedBox(height: 16),
-            // İsim TextField
             TextField(
               controller: isimController,
-              decoration: InputDecoration(
-                labelText: 'İsim',
-                border: OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: 'İsim', border: OutlineInputBorder()),
             ),
             SizedBox(height: 16),
-            // Boy ve Kilo TextField
             Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: boyController,
-                    decoration: InputDecoration(
-                      labelText: 'Boy (cm)',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: InputDecoration(labelText: 'Boy (cm)', border: OutlineInputBorder()),
                     keyboardType: TextInputType.number,
                   ),
                 ),
@@ -82,30 +105,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Expanded(
                   child: TextField(
                     controller: kiloController,
-                    decoration: InputDecoration(
-                      labelText: 'Kilo (kg)',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: InputDecoration(labelText: 'Kilo (kg)', border: OutlineInputBorder()),
                     keyboardType: TextInputType.number,
                   ),
                 ),
               ],
             ),
             SizedBox(height: 16),
-            // Save Button
             ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  // Update values from controllers
-                  isim = isimController.text;
-                  kilo = int.tryParse(kiloController.text) ?? kilo;
-                  boy = int.tryParse(boyController.text) ?? boy;
-                });
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Bilgiler güncellendi!')),
-                );
-              },
+              onPressed: _updateUserData,
               child: Text('Bilgileri Kaydet'),
             ),
           ],
