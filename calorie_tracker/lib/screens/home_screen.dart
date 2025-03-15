@@ -165,23 +165,29 @@ class _HomeContentState extends State<HomeContent> {
   }
 
   Stream<List<Map<String, dynamic>>> _getFoodsByMealType(String mealType) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return Stream.value([]);
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return Stream.value([]);
 
-    return FirebaseFirestore.instance
-        .collection('user_foods')
-        .where('userId', isEqualTo: user.uid)
-        .where('mealType', isEqualTo: mealType)
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        return data;
-      }).toList();
-    });
-  }
+  
+  DateTime now = DateTime.now();
+  DateTime todayStart = DateTime(now.year, now.month, now.day); 
+
+  return FirebaseFirestore.instance
+      .collection('user_foods')
+      .where('userId', isEqualTo: user.uid)
+      .where('mealType', isEqualTo: mealType)
+      .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
+      .orderBy('timestamp', descending: true)
+      .snapshots()
+      .map((snapshot) {
+        return snapshot.docs.map((doc) {
+          final data = doc.data();
+          data['id'] = doc.id;
+          return data;
+        }).toList();
+      });
+}
+
 
   @override
   Widget build(BuildContext context) {
