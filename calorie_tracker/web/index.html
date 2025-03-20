@@ -32,6 +32,58 @@
   <title>calorie_tracker</title>
   <link rel="manifest" href="manifest.json">
 
+  <!-- Food Recognition API -->
+  <script>
+    window.recognizeFood = async function(base64Image) {
+      const PAT = '35aa187f292041f8bf2d693259fd1caa';
+      const MODEL_ID = 'food-item-recognition';
+      const USER_ID = 'clarifai';
+      const APP_ID = 'main';
+
+      const raw = JSON.stringify({
+        "user_app_id": {
+          "user_id": USER_ID,
+          "app_id": APP_ID
+        },
+        "inputs": [
+          {
+            "data": {
+              "image": {
+                "base64": base64Image
+              }
+            }
+          }
+        ]
+      });
+
+      try {
+        // Cloudflare Worker proxy URL'ini kullan
+        const response = await fetch(
+          'https://food-recognition-proxy.falperdinc.workers.dev/v2/models/' + MODEL_ID + '/outputs',
+          {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Key ' + PAT,
+              'Content-Type': 'application/json'
+            },
+            body: raw
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error('API yanıt hatası: ' + response.status);
+        }
+
+        const result = await response.json();
+        return JSON.stringify(result);
+      } catch (error) {
+        console.error('Clarifai Error:', error);
+        throw error;
+      }
+    };
+  </script>
+
   <script>
     // The value below is injected by flutter build, do not touch.
     const serviceWorkerVersion = null;
