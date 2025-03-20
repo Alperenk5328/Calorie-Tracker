@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'reports_screen.dart';
 import 'setting_screen.dart';
+import 'food_recognition_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,19 +15,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-
   final List<Widget> _pages = [
     HomeContent(),
-    Container(),
+    FoodRecognitionScreen(),
     ReportsScreen(),
   ];
-
 
   bool _isContainerVisible = false;
 
   void _onItemTapped(int index) {
     setState(() {
-      if (index == 1) return;
       _selectedIndex = index;
     });
   }
@@ -107,8 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.camera_alt),
-            label: 'Kamera',
-            tooltip: 'Kamera mevcut değil',
+            label: 'Yemek Tanıma',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.bar_chart),

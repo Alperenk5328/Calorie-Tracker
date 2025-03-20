@@ -16,7 +16,10 @@ dependencies:
   cloud_firestore: ^5.6.5
   fl_chart: ^0.70.2
   intl: ^0.18.0
-
+  http: ^1.1.0 # API istekleri için ekleyin
+  http_parser: ^4.0.2 # Multipart form istekleri için
+  image_picker: ^1.0.4 # Kamera ve galeri erişimi için
+  js: ^0.6.7
 
 dev_dependencies:
   flutter_test:
