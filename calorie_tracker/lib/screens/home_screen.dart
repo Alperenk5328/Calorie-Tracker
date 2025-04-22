@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'reports_screen.dart';
 import 'setting_screen.dart';
+import 'package:calorie_tracker/services/gemini_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -76,11 +77,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Icon(Icons.android, size: 50, color: Colors.blue), // Android simgesi
+                    Icon(Icons.android, size: 50, color: Colors.blue), // Chatbot simgesi
                     const SizedBox(height: 16),
-                    Text(
-                      "Chatbot Henüz Hazır Değil",
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: _ChatbotWidget(),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton(
@@ -380,5 +380,97 @@ class _HomeContentState extends State<HomeContent> {
     if (mounted) {
       Navigator.pushReplacementNamed(context, '/');
     }
+  }
+}
+
+class _ChatbotWidget extends StatefulWidget {
+  @override
+  __ChatbotWidgetState createState() => __ChatbotWidgetState();
+}
+
+class __ChatbotWidgetState extends State<_ChatbotWidget> {
+  final TextEditingController _controller = TextEditingController();
+  final List<Map<String, String>> _messages = [];
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _sendMessage() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _messages.insert(0, {'role': 'user', 'content': text});
+      _controller.clear();
+      _isLoading = true;
+    });
+    try {
+      final response = await GeminiService.sendMessage(text);
+      setState(() {
+        _messages.insert(0, {'role': 'assistant', 'content': response});
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: ListView.builder(
+            reverse: true,
+            itemCount: _messages.length,
+            itemBuilder: (context, index) {
+              final msg = _messages[index];
+              final isUser = msg['role'] == 'user';
+              return Align(
+                alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  margin: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isUser ? Colors.green[100] : Colors.blueGrey[100],
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(msg['content'] ?? ''),
+                ),
+              );
+            },
+          ),
+        ),
+        Divider(),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                decoration: InputDecoration(
+                  hintText: 'Mesajınızı yazın',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ),
+            SizedBox(width: 8),
+            _isLoading
+                ? CircularProgressIndicator()
+                : IconButton(
+                    icon: Icon(Icons.send),
+                    onPressed: _sendMessage,
+                  ),
+          ],
+        ),
+      ],
+    );
   }
 }

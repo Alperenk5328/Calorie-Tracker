@@ -3,11 +3,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:calorie_tracker/services/upload_data.dart'; // Dosyanın yolu doğru olmalı
 import 'screens/login_screen.dart';
-
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+  await dotenv.load(fileName: ".env");
 
   await Firebase.initializeApp(
     options: const FirebaseOptions(
