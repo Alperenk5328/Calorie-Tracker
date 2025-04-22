@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 Future<void> uploadJsonToFirestore() async {
   try {
-    // JSON dosyalarını yükle
+    // JSON dosyalarını yükle haa
     String jsonString = await rootBundle.loadString('assets/food_and_calories.json');
     List<dynamic> foods = jsonDecode(jsonString);
 
