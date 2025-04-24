@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'reports_screen.dart';
 import 'setting_screen.dart';
 import 'package:calorie_tracker/services/gemini_service.dart';
+import 'package:calorie_tracker/services/fatsecret_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -286,10 +287,12 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  Future<void> _showFoodDialog(String mealType) async {
+  // Update the _showFoodDialog method in your _HomeContentState class
+Future<void> _showFoodDialog(String mealType) async {
   final TextEditingController searchController = TextEditingController();
   final ValueNotifier<String> searchQuery = ValueNotifier<String>("");
   final ValueNotifier<List<Map<String, dynamic>>> searchResults = ValueNotifier<List<Map<String, dynamic>>>([]);
+  final ValueNotifier<bool> isLoading = ValueNotifier<bool>(false);
 
   String capitalizeFirstLetter(String text) {
     if (text.isEmpty) return text;
@@ -302,18 +305,18 @@ class _HomeContentState extends State<HomeContent> {
       return;
     }
 
-    final snapshot = await FirebaseFirestore.instance
-        .collection('foods')
-        .where('foodName', isGreaterThanOrEqualTo: query)
-        .where('foodName', isLessThan: query + '\uf8ff')
-        .limit(5)
-        .get();
-
-    searchResults.value = snapshot.docs.map((doc) {
-      final data = doc.data();
-      data['id'] = doc.id;
-      return data;
-    }).toList();
+    isLoading.value = true;
+    try {
+      // Use FatSecret API instead of Firebase
+      final results = await FatSecretService.searchFoods(query);
+      searchResults.value = results;
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Arama hatası: ${e.toString()}')),
+      );
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   showDialog(
@@ -322,52 +325,99 @@ class _HomeContentState extends State<HomeContent> {
       return AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text("$mealType Seç veya Ekle", style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: searchController,
-              decoration: InputDecoration(
-                labelText: "Yemek Ara",
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: searchController,
+                decoration: InputDecoration(
+                  labelText: "Yemek Ara",
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onChanged: (value) {
+                  String formattedValue = capitalizeFirstLetter(value.trim());
+                  searchController.value = TextEditingValue(
+                    text: formattedValue,
+                    selection: TextSelection.collapsed(offset: formattedValue.length),
+                  );
+                  searchQuery.value = formattedValue;
+                  _searchFood(formattedValue);
+                },
               ),
-              onChanged: (value) {
-                String formattedValue = capitalizeFirstLetter(value.trim());
-                searchController.value = TextEditingValue(
-                  text: formattedValue,
-                  selection: TextSelection.collapsed(offset: formattedValue.length),
-                );
-                searchQuery.value = formattedValue;
-                _searchFood(formattedValue);
-              },
-            ),
-            const SizedBox(height: 10),
-            ValueListenableBuilder<List<Map<String, dynamic>>>(
-              valueListenable: searchResults,
-              builder: (context, results, _) {
-                if (searchQuery.value.isEmpty) {
-                  return const Text("Aramak için bir şeyler yazın");
-                }
-                if (results.isEmpty) {
-                  return const Text("Sonuç bulunamadı");
-                }
-                return Column(
-                  children: results.map((food) {
-                    return ListTile(
-                      title: Text(food['foodName']),
-                      subtitle: Text("${food['calories']} kalori"),
-                      onTap: () {
-                        _addFood(food, mealType);
-                        Navigator.pop(context); // Diyaloğu kapat
-                      },
+              const SizedBox(height: 10),
+              ValueListenableBuilder<bool>(
+                valueListenable: isLoading,
+                builder: (context, loading, _) {
+                  if (loading) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(16.0),
+                        child: CircularProgressIndicator(),
+                      ),
                     );
-                  }).toList(),
-                );
-              },
-            ),
-          ],
+                  }
+                  
+                  return ValueListenableBuilder<List<Map<String, dynamic>>>(
+                    valueListenable: searchResults,
+                    builder: (context, results, _) {
+                      if (searchQuery.value.isEmpty) {
+                        return const Text("Aramak için bir şeyler yazın");
+                      }
+                      if (results.isEmpty) {
+                        return const Text("Sonuç bulunamadı");
+                      }
+                      
+                      return Container(
+                        constraints: BoxConstraints(maxHeight: 300),
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: results.length,
+                          itemBuilder: (context, index) {
+                            final food = results[index];
+                            return ListTile(
+                              title: Text(food['foodName']),
+                              subtitle: Text("${food['calories']} kalori${food['brand'].isNotEmpty ? ' - ${food['brand']}' : ''}"),
+                              onTap: () async {
+                                try {
+                                  // Get detailed information before adding to meals
+                                  final foodDetails = await FatSecretService.getFoodDetails(food['id']);
+                                  
+                                  await _addFood({
+                                    'foodName': foodDetails['foodName'],
+                                    'calories': int.tryParse(foodDetails['calories'].toString()) ?? 0,
+                                    'serving': foodDetails['servingDescription'],
+                                    'carbs': foodDetails['carbs'],
+                                    'fat': foodDetails['fat'],
+                                    'protein': foodDetails['protein'],
+                                  }, mealType);
+                                  
+                                  Navigator.pop(context);
+                                } catch (e) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Hata: ${e.toString()}')),
+                                  );
+                                }
+                              },
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text("İptal"),
+          ),
+        ],
       );
     },
   );

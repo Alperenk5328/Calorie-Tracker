@@ -18,7 +18,7 @@ dependencies:
   intl: ^0.18.0
   http: ^0.13.5
   flutter_dotenv: ^5.0.2
-
+  # Add any additional dependencies you might need here
 
 dev_dependencies:
   flutter_test:
