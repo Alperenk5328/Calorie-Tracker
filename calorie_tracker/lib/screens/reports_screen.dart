@@ -141,111 +141,160 @@ class _ReportsScreenState extends State<ReportsScreen> {
         const SnackBar(content: Text('Beslenme hedefleri güncellendi')),
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hata: $e')),
-      );
+      print('Besin hedefleri güncellenirken hata: $e');
+      String errorMessage = 'Besin hedefleri güncellenirken bir hata oluştu';
+      
+      if (e.toString().contains('pozitif')) {
+        errorMessage = 'Tüm değerler pozitif sayı olmalıdır';
+      } else if (e.toString().contains('permission-denied')) {
+        errorMessage = 'Yetki hatası: Lütfen tekrar giriş yapın';
+      } else if (e.toString().contains('network')) {
+        errorMessage = 'İnternet bağlantınızı kontrol edin';
+      }
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMessage)),
+        );
+      }
     }
   }
 
   Future<void> _fetchDailyNutrients() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-
-    final snapshot = await FirebaseFirestore.instance
-        .collection('user_foods')
-        .where('userId', isEqualTo: user.uid)
-        .orderBy('timestamp', descending: false)
-        .get();
-
-    Map<String, int> dailyCalories = {};
-    Map<String, double> dailyCarbs = {};
-    Map<String, double> dailyFat = {};
-    Map<String, double> dailyProtein = {};
     
-    int totalCaloriesToday = 0;
-    double totalCarbsToday = 0;
-    double totalFatToday = 0;
-    double totalProteinToday = 0;
-    
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-
-    for (var doc in snapshot.docs) {
-      final data = doc.data();
-      final timestamp = (data['timestamp'] as Timestamp).toDate();
-      final dateString = DateFormat('yyyy-MM-dd').format(timestamp);
+    try {
+      // Tek bir sorgu ile son 7 günün verilerini çek
+      final now = DateTime.now();
+      final sevenDaysAgo = now.subtract(const Duration(days: 7));
+      final startDate = DateFormat('yyyy-MM-dd').format(sevenDaysAgo);
+      final endDate = DateFormat('yyyy-MM-dd').format(now);
+      final today = DateFormat('yyyy-MM-dd').format(now);
       
-      // Fix the type conversion by properly handling string values
-      final calories = data['calories'] is String 
-          ? int.tryParse(data['calories'] as String) ?? 0 
-          : (data['calories'] as num?)?.toInt() ?? 0;
-          
-      final carbs = data['carbs'] is String 
-          ? double.tryParse(data['carbs'] as String) ?? 0.0 
-          : (data['carbs'] as num?)?.toDouble() ?? 0.0;
-          
-      final fat = data['fat'] is String 
-          ? double.tryParse(data['fat'] as String) ?? 0.0 
-          : (data['fat'] as num?)?.toDouble() ?? 0.0;
-          
-      final protein = data['protein'] is String 
-          ? double.tryParse(data['protein'] as String) ?? 0.0 
-          : (data['protein'] as num?)?.toDouble() ?? 0.0;
+      final snapshot = await FirebaseFirestore.instance
+          .collection('user_foods')
+          .where('userId', isEqualTo: user.uid)
+          .where('date', isGreaterThanOrEqualTo: startDate)
+          .where('date', isLessThanOrEqualTo: endDate)
+          .get();
       
-      // Günlük toplam veriler
-      if (!dailyCalories.containsKey(dateString)) {
+      Map<String, int> dailyCalories = {};
+      Map<String, double> dailyCarbs = {};
+      Map<String, double> dailyFat = {};
+      Map<String, double> dailyProtein = {};
+      
+      int totalCaloriesToday = 0;
+      double totalCarbsToday = 0;
+      double totalFatToday = 0;
+      double totalProteinToday = 0;
+      
+      // Tüm tarihleri başlangıçta sıfır değerlerle doldur
+      for (int i = 0; i <= 7; i++) {
+        final date = now.subtract(Duration(days: i));
+        final dateString = DateFormat('yyyy-MM-dd').format(date);
         dailyCalories[dateString] = 0;
         dailyCarbs[dateString] = 0.0;
         dailyFat[dateString] = 0.0;
         dailyProtein[dateString] = 0.0;
       }
       
-      dailyCalories[dateString] = (dailyCalories[dateString] ?? 0) + calories;
-      dailyCarbs[dateString] = (dailyCarbs[dateString] ?? 0.0) + carbs;
-      dailyFat[dateString] = (dailyFat[dateString] ?? 0.0) + fat;
-      dailyProtein[dateString] = (dailyProtein[dateString] ?? 0.0) + protein;
-      
-      // Bugünkü değerler
-      if (dateString == today) {
-        totalCaloriesToday += calories;
-        totalCarbsToday += carbs;
-        totalFatToday += fat;
-        totalProteinToday += protein;
+      // Verileri işle
+      for (var doc in snapshot.docs) {
+        final data = doc.data();
+        final dateString = data['date'] as String? ?? 
+            DateFormat('yyyy-MM-dd').format((data['timestamp'] as Timestamp).toDate());
+        
+        // Tip dönüşümlerini doğru şekilde yap
+        final calories = data['calories'] is String 
+            ? int.tryParse(data['calories'] as String) ?? 0 
+            : (data['calories'] as num?)?.toInt() ?? 0;
+            
+        final carbs = data['carbs'] is String 
+            ? double.tryParse(data['carbs'] as String) ?? 0.0 
+            : (data['carbs'] as num?)?.toDouble() ?? 0.0;
+            
+        final fat = data['fat'] is String 
+            ? double.tryParse(data['fat'] as String) ?? 0.0 
+            : (data['fat'] as num?)?.toDouble() ?? 0.0;
+            
+        final protein = data['protein'] is String 
+            ? double.tryParse(data['protein'] as String) ?? 0.0 
+            : (data['protein'] as num?)?.toDouble() ?? 0.0;
+        
+        // Günlük toplam veriler
+        dailyCalories[dateString] = (dailyCalories[dateString] ?? 0) + calories;
+        dailyCarbs[dateString] = (dailyCarbs[dateString] ?? 0.0) + carbs;
+        dailyFat[dateString] = (dailyFat[dateString] ?? 0.0) + fat;
+        dailyProtein[dateString] = (dailyProtein[dateString] ?? 0.0) + protein;
+        
+        // Bugünkü değerler
+        if (dateString == today) {
+          totalCaloriesToday += calories;
+          totalCarbsToday += carbs;
+          totalFatToday += fat;
+          totalProteinToday += protein;
+        }
       }
+      
+      if (mounted) {
+        setState(() {
+          _dailyCalories = dailyCalories;
+          _dailyCarbs = dailyCarbs;
+          _dailyFat = dailyFat;
+          _dailyProtein = dailyProtein;
+          
+          _totalCaloriesToday = totalCaloriesToday;
+          _totalCarbsToday = totalCarbsToday;
+          _totalFatToday = totalFatToday;
+          _totalProteinToday = totalProteinToday;
+          
+          // Son 7 gün için tarih seçimini ayarla
+          if (_dailyCalories.isNotEmpty && _selectedDate.isEmpty) {
+            _selectedDate = today;
+          }
+        });
+      }
+    } catch (e) {
+      print('Günlük besin değerleri getirilirken hata: $e');
+      // Hata durumunda kullanıcıya bildirim gösterilebilir
     }
-
-    setState(() {
-      _dailyCalories = dailyCalories;
-      _dailyCarbs = dailyCarbs;
-      _dailyFat = dailyFat;
-      _dailyProtein = dailyProtein;
-      
-      _totalCaloriesToday = totalCaloriesToday;
-      _totalCarbsToday = totalCarbsToday;
-      _totalFatToday = totalFatToday;
-      _totalProteinToday = totalProteinToday;
-      
-      // Son 7 gün için tarih seçimini ayarla
-      if (_dailyCalories.isNotEmpty && _selectedDate.isEmpty) {
-        _selectedDate = _dailyCalories.keys.last;
-      }
-    });
   }
 
   // Grafik gösterimi için son 7 günlük verileri hazırlama
-  List<FlSpot> _getCalorieSpots() {
+  List<BarChartGroupData> _getCalorieSpots() {
     final List<String> last7Days = [];
     for (int i = 6; i >= 0; i--) {
       final date = DateTime.now().subtract(Duration(days: i));
       last7Days.add(DateFormat('yyyy-MM-dd').format(date));
     }
     
-    final spots = <FlSpot>[];
+    final barGroups = <BarChartGroupData>[];
     for (int i = 0; i < last7Days.length; i++) {
       final date = last7Days[i];
       final calories = _dailyCalories[date] ?? 0;
-      spots.add(FlSpot(i.toDouble(), calories.toDouble()));
+      
+      // Determine bar color based on calorie goal
+      final barColor = calories > _calorieGoal ? Colors.red : Colors.green;
+      
+      barGroups.add(
+        BarChartGroupData(
+          x: i,
+          barRods: [
+            BarChartRodData(
+              toY: calories.toDouble(),
+              color: barColor,
+              width: 16,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(4),
+              ),
+            ),
+          ],
+        ),
+      );
     }
-    return spots;
+    return barGroups;
   }
 
   // Son 7 günlük tarihleri bottom title olarak gösterme
@@ -263,19 +312,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildDailyNutrientChart() {
     return Container(
-      height: 200,
+      height: 250,
       padding: const EdgeInsets.all(8),
-      child: LineChart(
-        LineChartData(
-          lineBarsData: [
-            LineChartBarData(
-              spots: _getCalorieSpots(),
-              isCurved: true,
-              color: Colors.red,
-              barWidth: 3,
-              dotData: FlDotData(show: true),
-            ),
-          ],
+      child: BarChart(
+        BarChartData(
+          barGroups: _getCalorieSpots(),
           titlesData: FlTitlesData(
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
@@ -299,13 +340,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
             drawVerticalLine: false,
           ),
           borderData: FlBorderData(show: true),
+          // Add target calorie line
+          extraLinesData: ExtraLinesData(
+            horizontalLines: [
+              HorizontalLine(
+                y: _calorieGoal.toDouble(),
+                color: Colors.blue,
+                strokeWidth: 2,
+                dashArray: [5, 5],
+                label: HorizontalLineLabel(
+                  show: true,
+                  alignment: Alignment.topRight,
+                  padding: const EdgeInsets.only(right: 5, bottom: 5),
+                  style: const TextStyle(color: Colors.blue),
+                  labelResolver: (line) => 'Hedef: ${_calorieGoal}',
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildNutrientProgressBar(String label, double current, double goal, Color color) {
-    final percent = goal > 0 ? (current / goal).clamp(0.0, 1.0) : 0.0;
+    final progress = goal > 0 ? (current / goal).clamp(0.0, 2.0) : 0.0;
+    // Determine color based on progress
+    final progressColor = progress > 1.0 ? Colors.red : color;
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,24 +374,35 @@ class _ReportsScreenState extends State<ReportsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label),
-            Text('${current.toStringAsFixed(1)}/${goal.toStringAsFixed(1)}g'),
+            Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+            Text(
+              '${current.toStringAsFixed(1)} / ${goal.toStringAsFixed(1)}${label == 'Kalori' ? '' : 'g'}',
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
           ],
         ),
-        const SizedBox(height: 4),
-        LinearProgressIndicator(
-          value: percent,
-          backgroundColor: Colors.grey[300],
-          valueColor: AlwaysStoppedAnimation<Color>(color),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: progress,
+            backgroundColor: Colors.grey[200],
+            color: progressColor,
+            minHeight: 12,
+          ),
         ),
-        const SizedBox(height: 8),
       ],
     );
   }
 
   Widget _buildEditGoalsForm() {
     return Card(
+      elevation: 4,
       margin: const EdgeInsets.all(8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -338,7 +410,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             Text(
               'Beslenme Hedeflerini Düzenle',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -403,7 +477,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildTodayNutrientSummary() {
     return Card(
+      elevation: 4,
       margin: const EdgeInsets.all(8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -412,54 +488,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Bugünkü Beslenme Özeti',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
                 Row(
                   children: [
-                    // Add this button to navigate to MacroNutrientsScreen
-                    IconButton(
-                      icon: const Icon(Icons.assessment),
-                      tooltip: 'Makro Besinler',
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const MacroNutrientsScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit),
-                      onPressed: () {
-                        setState(() {
-                          _isEditingGoal = true;
-                        });
-                      },
+                    Icon(Icons.today, color: Colors.green),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Bugünkü Besin Değerleri',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Kalori:'),
-                Text(
-                  '$_totalCaloriesToday/$_calorieGoal kcal',
-                  style: TextStyle(
-                    color: _totalCaloriesToday > _calorieGoal ? Colors.red : Colors.green,
-                    fontWeight: FontWeight.bold,
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.edit, color: Colors.green),
+                  onPressed: () {
+                    setState(() {
+                      _isEditingGoal = true;
+                    });
+                  },
+                  tooltip: 'Hedefleri Düzenle',
                 ),
               ],
             ),
             const SizedBox(height: 16),
+            _buildNutrientProgressBar('Kalori', _totalCaloriesToday.toDouble(), _calorieGoal.toDouble(), Colors.red),
+            const SizedBox(height: 12),
             _buildNutrientProgressBar('Karbonhidrat', _totalCarbsToday, _carbGoal, Colors.blue),
+            const SizedBox(height: 12),
             _buildNutrientProgressBar('Yağ', _totalFatToday, _fatGoal, Colors.orange),
+            const SizedBox(height: 12),
             _buildNutrientProgressBar('Protein', _totalProteinToday, _proteinGoal, Colors.purple),
           ],
         ),
@@ -469,21 +527,57 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildWeeklyOverview() {
     return Card(
+      elevation: 4,
       margin: const EdgeInsets.all(8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Haftalık Kalori Takibi',
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                Icon(Icons.calendar_view_week, color: Colors.green),
+                const SizedBox(width: 8),
+                Text(
+                  'Haftalık Kalori Takibi',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             _buildDailyNutrientChart(),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _buildLegendItem('Hedef Altı', Colors.green),
+                const SizedBox(width: 20),
+                _buildLegendItem('Hedef Üstü', Colors.red),
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildLegendItem(String label, Color color) {
+    return Row(
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(label),
+      ],
     );
   }
 
@@ -491,33 +585,39 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-  title: Row(
-    children: [
-      const Text("Beslenme Raporları"),
-      const SizedBox(width: 20), // Başlık ile buton arasında boşluk
-      TextButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const MacroNutrientsScreen(),
+        title: const Text("Beslenme Raporları"),
+        backgroundColor: Colors.green,
+        elevation: 0,
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+                PageRouteBuilder(
+                  pageBuilder: (context, animation, secondaryAnimation) => const MacroNutrientsScreen(),
+                  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                    var begin = const Offset(1.0, 0.0);
+                    var end = Offset.zero;
+                    var curve = Curves.easeInOut;
+                    var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                    return SlideTransition(position: animation.drive(tween), child: child);
+                  },
+                ),
+              );
+            },
+            icon: const Icon(Icons.food_bank, color: Colors.white),
+            label: const Text("Makro Besinler", style: TextStyle(color: Colors.white)),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
             ),
-          );
-        },
-        style: TextButton.styleFrom(
-          foregroundColor: Colors.white, // Buton yazı rengi
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        ),
-        child: const Text("Makro Besinler"),
+          ),
+        ],
       ),
-    ],
-  ),
-  backgroundColor: Colors.green, // Fotoğraftaki gibi yeşil
-),
       body: RefreshIndicator(
         onRefresh: _fetchDailyNutrients,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -525,58 +625,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _buildEditGoalsForm()
               else
                 _buildTodayNutrientSummary(),
-              _buildWeeklyOverview(),
               const SizedBox(height: 16),
-              Text(
-                'Besin Değerleri Dağılımı',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              AspectRatio(
-                aspectRatio: 1.5,
-                child: PieChart(
-                  PieChartData(
-                    sectionsSpace: 0,
-                    centerSpaceRadius: 40,
-                    sections: [
-                      PieChartSectionData(
-                        color: Colors.blue,
-                        value: _totalCarbsToday * 4, // 1g karbonhidrat = 4 kalori
-                        title: 'Karb',
-                        radius: 50,
-                        titleStyle: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      PieChartSectionData(
-                        color: Colors.orange,
-                        value: _totalFatToday * 9, // 1g yağ = 9 kalori
-                        title: 'Yağ',
-                        radius: 50,
-                        titleStyle: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      PieChartSectionData(
-                        color: Colors.purple,
-                        value: _totalProteinToday * 4, // 1g protein = 4 kalori
-                        title: 'Protein',
-                        radius: 50,
-                        titleStyle: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Add the daily nutrition summary at the end
+              _buildWeeklyOverview(),
               const SizedBox(height: 16),
               _buildDailyNutritionSummary(),
             ],

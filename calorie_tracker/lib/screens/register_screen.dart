@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'home_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -23,10 +24,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
 
       try {
-        await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        // Kullanıcı oluştur
+        final userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
         );
+        
+        // Firestore'da kullanıcı profili oluştur
+        final user = userCredential.user;
+        await FirebaseFirestore.instance.collection('users').doc(user!.uid).set({
+          'email': _emailController.text.trim(),
+          'createdAt': FieldValue.serverTimestamp(),
+          'calorieGoal': 2000,
+          'carbGoal': 250.0,
+          'fatGoal': 70.0,
+          'proteinGoal': 100.0,
+        });
+        
         if (mounted) {
           Navigator.pushReplacement(
             context,
@@ -80,6 +94,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Şifre',
                   border: OutlineInputBorder(),
+                  helperText: 'En az 6 karakter, 1 büyük harf, 1 rakam ve 1 özel karakter',
                 ),
                 obscureText: true,
                 validator: (value) {
@@ -88,6 +103,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   }
                   if (value.length < 6) {
                     return 'Şifre en az 6 karakter olmalıdır';
+                  }
+                  final hasUpperCase = value.contains(RegExp(r'[A-Z]'));
+                  final hasDigits = value.contains(RegExp(r'[0-9]'));
+                  final hasSpecialCharacters = value.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'));
+                  if (!hasUpperCase || !hasDigits || !hasSpecialCharacters) {
+                    return 'Şifre en az bir büyük harf, bir rakam ve bir özel karakter içermelidir';
                   }
                   return null;
                 },

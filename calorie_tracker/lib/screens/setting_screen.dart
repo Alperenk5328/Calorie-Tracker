@@ -36,7 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         isim = data['isim'] ?? "";
         kilo = data['kilo'] ?? 0;
         boy = data['boy'] ?? 0;
-        profilFotoUrl = data['profilFotoUrl'] ?? "https://www.example.com/profil-foto.jpg";
+        profilFotoUrl = data['profilFotoUrl'] ?? "https://ui-avatars.com/api/?name=${Uri.encodeComponent(data['isim'] ?? 'User')}&background=random";
 
         isimController.text = isim;
         kiloController.text = kilo.toString();
@@ -83,7 +83,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Center(
               child: CircleAvatar(
                 radius: 50,
-                backgroundImage: NetworkImage(profilFotoUrl),
+                backgroundColor: Colors.grey[200],
+                child: profilFotoUrl.isEmpty
+                  ? Icon(Icons.person, size: 50, color: Colors.grey[400])
+                  : ClipOval(
+                      child: Image.network(
+                        profilFotoUrl,
+                        width: 100,
+                        height: 100,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Icon(Icons.person, size: 50, color: Colors.grey[400]);
+                        },
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Center(
+                            child: CircularProgressIndicator(
+                              value: loadingProgress.expectedTotalBytes != null
+                                  ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                  : null,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
               ),
             ),
             SizedBox(height: 16),

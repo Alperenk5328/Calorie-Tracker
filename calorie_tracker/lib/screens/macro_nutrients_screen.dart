@@ -159,61 +159,144 @@ class _MacroNutrientsScreenState extends State<MacroNutrientsScreen> {
 
     final colorList = <Color>[
       Colors.blue,
-      Colors.yellow,
-      Colors.red,
+      Colors.orange,
+      Colors.purple,
     ];
 
-    return Column(
-      children: [
-        const Text(
-          "Bugünkü Makro Besin Dağılımı",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+    // Bugünün tarihini al
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final selectedDate = _selectedDate.isEmpty ? today : _selectedDate;
+    
+    // Tarih seçici için son 7 günü hazırla
+    final dates = <String>[];
+    final dateLabels = <String>[];
+    for (int i = 6; i >= 0; i--) {
+      final date = DateTime.now().subtract(Duration(days: i));
+      dates.add(DateFormat('yyyy-MM-dd').format(date));
+      dateLabels.add(DateFormat('dd MMM').format(date));
+    }
+
+    return Card(
+      elevation: 4,
+      margin: const EdgeInsets.all(8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.pie_chart, color: Colors.green),
+                const SizedBox(width: 8),
+                Text(
+                  "Makro Besin Dağılımı",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Tarih seçici
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: DropdownButton<String>(
+                value: selectedDate,
+                isExpanded: true,
+                underline: Container(),
+                icon: const Icon(Icons.calendar_today),
+                items: List.generate(dates.length, (index) {
+                  return DropdownMenuItem<String>(
+                    value: dates[index],
+                    child: Text(dateLabels[index]),
+                  );
+                }),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      _selectedDate = value;
+                    });
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            Center(
+              child: pie.PieChart(
+                dataMap: dataMap,
+                chartType: pie.ChartType.ring,
+                colorList: colorList,
+                chartRadius: MediaQuery.of(context).size.width / 3,
+                centerText: "Makro\nDağılım",
+                legendOptions: const pie.LegendOptions(
+                  showLegends: true,
+                  legendPosition: pie.LegendPosition.bottom,
+                  showLegendsInRow: true,
+                  legendTextStyle: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                chartValuesOptions: const pie.ChartValuesOptions(
+                  showChartValues: true,
+                  showChartValuesInPercentage: true,
+                  chartValueStyle: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                animationDuration: const Duration(milliseconds: 800),
+                ringStrokeWidth: 25,
+                baseChartColor: Colors.grey[300]!,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 20),
-        pie.PieChart(
-          dataMap: dataMap,
-          chartType: pie.ChartType.ring,
-          colorList: colorList,
-          chartRadius: MediaQuery.of(context).size.width / 2.5,
-          legendOptions: const pie.LegendOptions(
-            showLegends: true,
-            legendPosition: pie.LegendPosition.bottom,
-          ),
-          chartValuesOptions: const pie.ChartValuesOptions(
-            showChartValues: true,
-            showChartValuesInPercentage: true,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildProgressBars() {
     // Karbonhidrat, yağ ve protein için ilerleme çubuklarını göster
-    return Column(
-      children: [
-        const Text(
-          "Günlük Hedefler",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+    return Card(
+      elevation: 4,
+      margin: const EdgeInsets.all(8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.trending_up, color: Colors.green),
+                const SizedBox(width: 8),
+                Text(
+                  "Günlük Hedefler",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            _buildProgressBar("Karbonhidrat", _totalCarbsToday, _carbGoal, Colors.blue),
+            const SizedBox(height: 12),
+            _buildProgressBar("Yağ", _totalFatToday, _fatGoal, Colors.orange),
+            const SizedBox(height: 12),
+            _buildProgressBar("Protein", _totalProteinToday, _proteinGoal, Colors.purple),
+          ],
         ),
-        const SizedBox(height: 15),
-        _buildProgressBar("Karbonhidrat", _totalCarbsToday, _carbGoal, Colors.blue),
-        const SizedBox(height: 10),
-        _buildProgressBar("Yağ", _totalFatToday, _fatGoal, Colors.yellow),
-        const SizedBox(height: 10),
-        _buildProgressBar("Protein", _totalProteinToday, _proteinGoal, Colors.red),
-      ],
+      ),
     );
   }
 
   Widget _buildProgressBar(String label, double value, double goal, Color color) {
-    final percentage = goal > 0 ? (value / goal).clamp(0.0, 1.0) * 100 : 0.0;
+    final progress = goal > 0 ? (value / goal).clamp(0.0, 2.0) : 0.0;
+    final percentage = progress * 100;
+    // Determine color based on progress
+    final progressColor = progress > 1.0 ? Colors.red : color;
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,166 +304,229 @@ class _MacroNutrientsScreenState extends State<MacroNutrientsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label),
-            Text("${value.toStringAsFixed(1)}g / ${goal.toStringAsFixed(1)}g"),
+            Text(
+              label,
+              style: TextStyle(fontWeight: FontWeight.w500),
+            ),
+            Text(
+              "${value.toStringAsFixed(1)}g / ${goal.toStringAsFixed(1)}g",
+              style: TextStyle(fontWeight: FontWeight.w500),
+            ),
           ],
         ),
-        const SizedBox(height: 5),
-        LinearProgressIndicator(
-          value: percentage / 100,
-          backgroundColor: Colors.grey[300],
-          valueColor: AlwaysStoppedAnimation<Color>(color),
-          minHeight: 10,
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: progress,
+            backgroundColor: Colors.grey[200],
+            color: progressColor,
+            minHeight: 12,
+          ),
         ),
-        Text("${percentage.toStringAsFixed(1)}%", 
-          style: const TextStyle(fontSize: 12),
+        const SizedBox(height: 2),
+        Text(
+          "${percentage.toStringAsFixed(1)}%", 
+          style: TextStyle(fontSize: 12, color: progressColor, fontWeight: FontWeight.w500),
         ),
       ],
     );
   }
 
   Widget _buildTrendChart() {
-    // Seçili makro besinin son 7 günlük trendini gösteren çizgi grafiği
+    // Son 7 günlük tarihleri hazırla
     final today = DateTime.now();
     final dates = List.generate(7, (index) {
       final date = today.subtract(Duration(days: 6 - index));
       return DateFormat('yyyy-MM-dd').format(date);
     });
 
-    List<FlSpot> spots = [];
-    String title = "";
-    Color lineColor = Colors.blue;
-    Map<String, double> dataMap;
-    double goalValue = 0.0;
-
     // Aktif görünüme göre veri seçimi
+    Map<String, double> dataMap;
+    String title;
+    Color barColor;
+    double goalValue;
+
     switch (_activeView) {
       case 'carbs':
         dataMap = _dailyCarbs;
-        title = "Karbonhidrat Trendi";
-        lineColor = Colors.blue;
+        title = "Karbonhidrat Grafiği";
+        barColor = Colors.blue;
         goalValue = _carbGoal;
         break;
       case 'fat':
         dataMap = _dailyFat;
-        title = "Yağ Trendi";
-        lineColor = Colors.yellow.shade700;
+        title = "Yağ Grafiği";
+        barColor = Colors.orange;
         goalValue = _fatGoal;
         break;
       case 'protein':
         dataMap = _dailyProtein;
-        title = "Protein Trendi";
-        lineColor = Colors.red;
+        title = "Protein Grafiği";
+        barColor = Colors.purple;
         goalValue = _proteinGoal;
         break;
       default:
         dataMap = _dailyCarbs;
-        title = "Karbonhidrat Trendi";
-        lineColor = Colors.blue;
+        title = "Karbonhidrat Grafiği";
+        barColor = Colors.blue;
         goalValue = _carbGoal;
     }
 
-    // Son 7 günlük verileri topla
+    // Bar chart gruplarını oluştur
+    final barGroups = <BarChartGroupData>[];
     for (int i = 0; i < dates.length; i++) {
       final value = dataMap[dates[i]] ?? 0.0;
-      spots.add(FlSpot(i.toDouble(), value));
-    }
-
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+      final isAboveGoal = value > goalValue;
+      
+      barGroups.add(
+        BarChartGroupData(
+          x: i,
+          barRods: [
+            BarChartRodData(
+              toY: value,
+              color: isAboveGoal ? Colors.red : barColor,
+              width: 16,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(4),
               ),
             ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      elevation: 4,
+      margin: const EdgeInsets.all(8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildViewToggleButton('carbs', 'Karbonhidrat', Colors.blue),
-                _buildViewToggleButton('fat', 'Yağ', Colors.yellow.shade700),
-                _buildViewToggleButton('protein', 'Protein', Colors.red),
+                Row(
+                  children: [
+                    Icon(Icons.bar_chart, color: Colors.green),
+                    const SizedBox(width: 8),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    _buildViewToggleButton('carbs', 'Karbonhidrat', Colors.blue),
+                    _buildViewToggleButton('fat', 'Yağ', Colors.orange),
+                    _buildViewToggleButton('protein', 'Protein', Colors.purple),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 250,
+              child: BarChart(
+                BarChartData(
+                  barGroups: barGroups,
+                  gridData: FlGridData(show: true),
+                  titlesData: FlTitlesData(
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (value, meta) {
+                          if (value.toInt() >= 0 && value.toInt() < dates.length) {
+                            final dateStr = dates[value.toInt()];
+                            final date = DateFormat('yyyy-MM-dd').parse(dateStr);
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8.0),
+                              child: Text(
+                                DateFormat('dd/MM').format(date),
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                            );
+                          }
+                          return const Text('');
+                        },
+                      ),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 40,
+                        getTitlesWidget: (value, meta) {
+                          return Text(
+                            '${value.toInt()}g',
+                            style: const TextStyle(fontSize: 10),
+                          );
+                        },
+                      ),
+                    ),
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                  ),
+                  borderData: FlBorderData(show: true),
+                  // Hedef çizgisi ekle
+                  extraLinesData: ExtraLinesData(
+                    horizontalLines: [
+                      HorizontalLine(
+                        y: goalValue,
+                        color: Colors.grey,
+                        strokeWidth: 2,
+                        dashArray: [5, 5],
+                        label: HorizontalLineLabel(
+                          show: true,
+                          alignment: Alignment.topRight,
+                          padding: const EdgeInsets.only(right: 5, bottom: 5),
+                          style: const TextStyle(color: Colors.grey),
+                          labelResolver: (line) => 'Hedef: ${goalValue.toStringAsFixed(1)}g',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _buildLegendItem('Hedef Altı', barColor),
+                const SizedBox(width: 20),
+                _buildLegendItem('Hedef Üstü', Colors.red),
               ],
             ),
           ],
         ),
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 200,
-          child: LineChart(
-            LineChartData(
-              gridData: FlGridData(show: true),
-              titlesData: FlTitlesData(
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (value, meta) {
-                      if (value.toInt() >= 0 && value.toInt() < dates.length) {
-                        final dateStr = dates[value.toInt()];
-                        final date = DateFormat('yyyy-MM-dd').parse(dateStr);
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Text(
-                            DateFormat('dd/MM').format(date),
-                            style: const TextStyle(fontSize: 10),
-                          ),
-                        );
-                      }
-                      return const Text('');
-                    },
-                  ),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 40,
-                    getTitlesWidget: (value, meta) {
-                      return Text(
-                        '${value.toInt()}g',
-                        style: const TextStyle(fontSize: 10),
-                      );
-                    },
-                  ),
-                ),
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-              ),
-              borderData: FlBorderData(show: true),
-              lineBarsData: [
-                LineChartBarData(
-                  spots: spots,
-                  isCurved: true,
-                  color: lineColor,
-                  barWidth: 3,
-                  belowBarData: BarAreaData(
-                    show: true,
-                    color: lineColor.withOpacity(0.3),
-                  ),
-                  dotData: const FlDotData(show: true),
-                ),
-                // Hedef çizgisi
-                LineChartBarData(
-                  spots: [
-                    FlSpot(0, goalValue),
-                    FlSpot(6, goalValue),
-                  ],
-                  isCurved: false,
-                  color: Colors.grey,
-                  barWidth: 1,
-                  dotData: const FlDotData(show: false),
-                  dashArray: [5, 5],
-                ),
-              ],
-            ),
+      ),
+    );
+  }
+
+  Widget _buildLegendItem(String label, Color color) {
+    return Row(
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(4),
           ),
         ),
+        const SizedBox(width: 4),
+        Text(label),
       ],
     );
   }
@@ -395,11 +541,13 @@ class _MacroNutrientsScreenState extends State<MacroNutrientsScreen> {
           });
         },
         style: ElevatedButton.styleFrom(
-          backgroundColor: _activeView == view ? color : Colors.grey.shade300,
+          backgroundColor: _activeView == view ? color : Colors.grey.shade200,
           foregroundColor: _activeView == view ? Colors.white : Colors.black,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          minimumSize: const Size(40, 30),
-          textStyle: const TextStyle(fontSize: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          minimumSize: const Size(40, 36),
+          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          elevation: _activeView == view ? 4 : 0,
         ),
         child: Text(label.substring(0, 3)),
       ),
@@ -411,27 +559,31 @@ class _MacroNutrientsScreenState extends State<MacroNutrientsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Makro Besinler'),
+        backgroundColor: Colors.green,
+        elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _fetchDailyNutrients,
+            tooltip: 'Verileri Yenile',
           ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: _fetchDailyNutrients,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildDailyNutritionSummary(),
-              const SizedBox(height: 30),
-              _buildPieChart(),
-              const SizedBox(height: 30),
-              _buildProgressBars(),
-              const SizedBox(height: 30),
               _buildTrendChart(),
+              const SizedBox(height: 16),
+              _buildPieChart(),
+              const SizedBox(height: 16),
+              _buildProgressBars(),
+              const SizedBox(height: 16),
+              _buildDailyNutritionSummary(),
             ],
           ),
         ),

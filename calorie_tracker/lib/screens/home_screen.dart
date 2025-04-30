@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 import 'reports_screen.dart';
 import 'setting_screen.dart';
+import 'camera_screen.dart';
 import 'package:calorie_tracker/services/gemini_service.dart';
 import 'package:calorie_tracker/services/fatsecret_service.dart';
+import 'package:calorie_tracker/services/error_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -18,7 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final List<Widget> _pages = [
     HomeContent(),
-    Container(),
+    CameraScreen(),
     ReportsScreen(),
   ];
 
@@ -26,7 +29,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onItemTapped(int index) {
     setState(() {
-      if (index == 1) return;
       _selectedIndex = index;
     });
   }
@@ -107,7 +109,6 @@ class _HomeScreenState extends State<HomeScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.camera_alt),
             label: 'Kamera',
-            tooltip: 'Kamera mevcut değil',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.bar_chart),
@@ -141,63 +142,105 @@ class _HomeContentState extends State<HomeContent> {
 
   // Enhanced addFood method to include all nutritional information
   Future<void> _addFood(Map<String, dynamic> food, String mealType) async {
-    setState(() => _isLoading = true);
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        // Store comprehensive food data
-        await FirebaseFirestore.instance.collection('user_foods').add({
-          'userId': user.uid,
-          'foodName': food['foodName'],
-          'calories': food['calories'],
-          'mealType': mealType,
-          'timestamp': FieldValue.serverTimestamp(),
-          // Additional nutritional information
-          'serving': food['serving'] ?? '',
-          'servingAmount': food['servingAmount'] ?? '1',
-          'servingUnit': food['servingUnit'] ?? '',
-          'carbs': food['carbs'] ?? '0',
-          'fat': food['fat'] ?? '0',
-          'protein': food['protein'] ?? '0',
-          'brand': food['brand'] ?? '',
+      if (user == null) return;
+      
+      final now = DateTime.now();
+      final dateStr = DateFormat('yyyy-MM-dd').format(now);
+      
+      // Batch işlemi kullanarak performansı artır
+      final batch = FirebaseFirestore.instance.batch();
+      final docRef = FirebaseFirestore.instance.collection('user_foods').doc();
+      
+      batch.set(docRef, {
+        'userId': user.uid,
+        'foodId': food['id'],
+        'foodName': food['foodName'],
+        'calories': int.tryParse(food['calories'].toString()) ?? 0,
+        'carbs': double.tryParse(food['carbs'].toString()) ?? 0,
+        'fat': double.tryParse(food['fat'].toString()) ?? 0,
+        'protein': double.tryParse(food['protein'].toString()) ?? 0,
+        'mealType': mealType,
+        'date': dateStr,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+      
+      await batch.commit();
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("${food['foodName']} eklendi")),
+        );
+        
+        Navigator.of(context).pop(); // Dialog'u kapat
+        
+        setState(() {
+          // Yeni yemek eklendiğinde UI'ı güncelle
         });
       }
     } catch (e) {
+      print('Yemek eklenirken hata: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}')),
+          SnackBar(content: Text("Hata: Yemek eklenemedi - ${e.toString()}")),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
     }
   }
 
+  /// Belirli öğün için yemekleri gerçek zamanlı olarak getirir
   Stream<List<Map<String, dynamic>>> _getFoodsByMealType(String mealType) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return Stream.value([]);
-
-    DateTime now = DateTime.now();
-    DateTime todayStart = DateTime(now.year, now.month, now.day);
-
-    return FirebaseFirestore.instance
-        .collection('user_foods')
-        .where('userId', isEqualTo: user.uid)
-        .where('mealType', isEqualTo: mealType)
-        .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            final data = doc.data();
-            data['id'] = doc.id;
-            return data;
-          }).toList();
-        });
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return Stream.value([]);
+      
+      final now = DateTime.now();
+      final dateStr = DateFormat('yyyy-MM-dd').format(now);
+      
+      // Sorguyu optimize et ve gerçek zamanlı güncellemeler için stream döndür
+      return FirebaseFirestore.instance
+          .collection('user_foods')
+          .where('userId', isEqualTo: user.uid)
+          .where('date', isEqualTo: dateStr)
+          .where('mealType', isEqualTo: mealType)
+          // Sorgu performansını artırmak için composite index kullanılmalı
+          .snapshots()
+          .map((snapshot) {
+            try {
+              return snapshot.docs.map((doc) {
+                final data = doc.data();
+                return {
+                  'id': doc.id,
+                  ...data,
+                };
+              }).toList();
+            } catch (e, stackTrace) {
+              // Hata servisini kullanarak hata kaydı oluştur
+              ErrorService().logError(e, stackTrace, context: 'getFoodsByMealType - stream processing');
+              debugPrint('Yemekler işlenirken hata: $e');
+              return []; // Hata durumunda boş liste döndür
+            }
+          });
+    } catch (e, stackTrace) {
+      // Hata servisini kullanarak hata kaydı oluştur
+      ErrorService().logError(e, stackTrace, context: 'getFoodsByMealType - setup');
+      debugPrint('Yemek streami oluşturulurken hata: $e');
+      return Stream.value([]); // Hata durumunda boş stream döndür
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      // Kullanıcı oturum açmamışsa login ekranına yönlendir
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.of(context).pushReplacementNamed('/login');
+      });
+      return const Center(child: CircularProgressIndicator());
+    }
+    
     return Scaffold(
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -368,32 +411,60 @@ class _HomeContentState extends State<HomeContent> {
                                       builder: (context) => Center(child: CircularProgressIndicator()),
                                     );
                                     
+                                    print('Yemek detayları getiriliyor: ${food["id"]}');
+                                    
                                     // Get detailed information before adding to meals
-                                    final foodDetails = await FatSecretService.getFoodDetails(food['id']);
+                                    final foodDetails = await FatSecretService.getFoodDetails(food["id"]);
+                                    
+                                    print('Yemek detayları alındı: ${foodDetails["foodName"]}');
                                     
                                     // Hide loading indicator
-                                    Navigator.of(context).pop();
+                                    if (Navigator.canPop(context)) {
+                                      Navigator.of(context).pop();
+                                    }
+                                    
+                                    // Detayları kontrol et ve eksik değerleri varsayılan değerlerle doldur
+                                    final processedDetails = {
+                                      'id': food["id"],
+                                      'foodName': foodDetails["foodName"] ?? 'Bilinmeyen Yemek',
+                                      'calories': int.tryParse(foodDetails["calories"]?.toString() ?? '0') ?? 0,
+                                      'serving': foodDetails["servingDescription"] ?? 'Porsiyon bilgisi yok',
+                                      'servingAmount': foodDetails["servingAmount"] ?? '1',
+                                      'servingUnit': foodDetails["servingUnit"] ?? 'adet',
+                                      'carbs': foodDetails["carbs"] ?? '0',
+                                      'fat': foodDetails["fat"] ?? '0',
+                                      'protein': foodDetails["protein"] ?? '0',
+                                      'brand': foodDetails["brand"] ?? '',
+                                    };
+                                    
+                                    print('Yemek ekleniyor: ${processedDetails["foodName"]}');
                                     
                                     // Add food with comprehensive details
-                                    await _addFood({
-                                      'foodName': foodDetails['foodName'],
-                                      'calories': int.tryParse(foodDetails['calories'].toString()) ?? 0,
-                                      'serving': foodDetails['servingDescription'],
-                                      'servingAmount': foodDetails['servingAmount'],
-                                      'servingUnit': foodDetails['servingUnit'],
-                                      'carbs': foodDetails['carbs'],
-                                      'fat': foodDetails['fat'],
-                                      'protein': foodDetails['protein'],
-                                      'brand': foodDetails['brand'],
-                                    }, mealType);
+                                    await _addFood(processedDetails, mealType);
                                     
-                                    Navigator.pop(context);
-                                  } catch (e) {
+                                    print('Yemek başarıyla eklendi');
+                                    
+                                    // Dialogu kapat
+                                    if (Navigator.canPop(context)) {
+                                      Navigator.pop(context);
+                                    }
+                                    
+                                    // Başarı mesajı göster
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('${processedDetails["foodName"]} eklendi')),
+                                    );
+                                  } catch (e, stackTrace) {
+                                    // Hata kaydı oluştur
+                                    await ErrorService().logError(e, stackTrace, context: 'addFoodDetails');
+                                    
+                                    print('Yemek eklenirken hata: $e');
+                                    
                                     // Hide loading indicator if visible
                                     if (Navigator.canPop(context)) {
                                       Navigator.of(context).pop();
                                     }
                                     
+                                    // Hata mesajı göster
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(content: Text('Hata: ${e.toString()}')),
                                     );
@@ -454,9 +525,9 @@ class FoodListItem extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _buildNutrientInfo("Karbonhidrat", food['carbs'] ?? '0', "g", Colors.orange),
-                  _buildNutrientInfo("Protein", food['protein'] ?? '0', "g", Colors.green),
-                  _buildNutrientInfo("Yağ", food['fat'] ?? '0', "g", Colors.red),
+                  _buildNutrientInfo("Karbonhidrat", food['carbs'], "g", Colors.orange),
+                  _buildNutrientInfo("Protein", food['protein'], "g", Colors.green),
+                  _buildNutrientInfo("Yağ", food['fat'], "g", Colors.red),
                 ],
               ),
               
@@ -473,19 +544,29 @@ class FoodListItem extends StatelessWidget {
                     foregroundColor: Colors.white,
                   ),
                   onPressed: () async {
+                    // Store the context and food name before the async operation
+                    final BuildContext currentContext = context;
+                    final String foodName = food['foodName'] ?? "Yemek";
+                    
                     try {
                       await FirebaseFirestore.instance
                           .collection('user_foods')
                           .doc(food['id'])
                           .delete();
                       
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("${food['foodName']} silindi")),
-                      );
+                      // Check if the widget is still mounted before showing SnackBar
+                      if (currentContext.mounted) {
+                        ScaffoldMessenger.of(currentContext).showSnackBar(
+                          SnackBar(content: Text("$foodName silindi")),
+                        );
+                      }
                     } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("Hata: Yemek silinemedi - ${e.toString()}")),
-                      );
+                      // Check if the widget is still mounted before showing SnackBar
+                      if (currentContext.mounted) {
+                        ScaffoldMessenger.of(currentContext).showSnackBar(
+                          SnackBar(content: Text("Hata: Yemek silinemedi - ${e.toString()}")),
+                        );
+                      }
                     }
                   },
                 ),
@@ -497,7 +578,9 @@ class FoodListItem extends StatelessWidget {
     );
   }
   
-  Widget _buildNutrientInfo(String label, String value, String unit, Color color) {
+  Widget _buildNutrientInfo(String label, dynamic value, String unit, Color color) {
+    // Değeri String'e dönüştür
+    String valueStr = value?.toString() ?? '0';
     return Column(
       children: [
         Container(
@@ -507,7 +590,7 @@ class FoodListItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
-            "$value$unit",
+            "$valueStr$unit",
             style: TextStyle(
               fontWeight: FontWeight.bold,
               color: color,
@@ -540,19 +623,27 @@ class __ChatbotWidgetState extends State<_ChatbotWidget> {
   void _sendMessage() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    
+    // Store the current context before async operation
+    final BuildContext currentContext = context;
+    
     setState(() {
       _messages.insert(0, {'role': 'user', 'content': text});
       _controller.clear();
       _isLoading = true;
     });
+    
     try {
       final response = await GeminiService.sendMessage(text);
-      setState(() {
-        _messages.insert(0, {'role': 'assistant', 'content': response});
-      });
-    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        setState(() {
+          _messages.insert(0, {'role': 'assistant', 'content': response});
+        });
+      }
+    } catch (e) {
+      // Check if widget is still mounted and context is valid
+      if (mounted && currentContext.mounted) {
+        ScaffoldMessenger.of(currentContext).showSnackBar(
           SnackBar(content: Text('Hata: $e')),
         );
       }

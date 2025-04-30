@@ -71,6 +71,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (value == null || value.isEmpty) {
                     return 'Lütfen e-posta adresinizi girin';
                   }
+                  final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                  if (!emailRegex.hasMatch(value)) {
+                    return 'Geçerli bir e-posta adresi girin';
+                  }
                   return null;
                 },
               ),
@@ -85,6 +89,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Lütfen şifrenizi girin';
+                  }
+                  if (value.length < 6) {
+                    return 'Şifre en az 6 karakter olmalıdır';
                   }
                   return null;
                 },

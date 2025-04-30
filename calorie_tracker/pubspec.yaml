@@ -19,7 +19,13 @@ dependencies:
   http: ^0.13.5
   flutter_dotenv: ^5.0.2
   pie_chart: ^5.4.0
-
+  image_picker: ^1.0.7
+  path_provider: ^2.0.11
+  image: ^4.0.15
+  shared_preferences: ^2.0.15
+  provider: ^6.0.5
+  flutter_cache_manager: ^3.3.0
+  flutter_image_compress: ^2.4.0
   # Add any additional dependencies you might need here
 
 dev_dependencies:
