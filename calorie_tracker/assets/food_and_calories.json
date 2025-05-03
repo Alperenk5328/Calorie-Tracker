@@ -2,153 +2,210 @@
   {
     "Food": "Artichoke",
     "Serving": "1 artichoke (128 g)",
-    "Calories": "60 cal"
+    "Calories": "60 cal",
+    "Carbs": "13.4 g",
+    "Fat": "0.2 g",
+    "Protein": "4.2 g"
   },
-  { "Food": "Arugula", "Serving": "1 leaf (2 g)", "Calories": "1 cal" },
-  { "Food": "Asparagus", "Serving": "1 spear (12 g)", "Calories": "2 cal" },
+  { "Food": "Arugula", "Serving": "1 leaf (2 g)", "Calories": "1 cal", "Carbs": "0.1 g", "Fat": "0.0 g", "Protein": "0.1 g" },
+  { "Food": "Asparagus", "Serving": "1 spear (12 g)", "Calories": "2 cal", "Carbs": "0.4 g", "Fat": "0.0 g", "Protein": "0.3 g" },
   {
     "Food": "Aubergine",
     "Serving": "1 aubergine (458 g)",
-    "Calories": "115 cal"
+    "Calories": "115 cal",
+    "Carbs": "27.5 g",
+    "Fat": "0.9 g",
+    "Protein": "4.6 g"
   },
-  { "Food": "Beetroot", "Serving": "1 beet (82 g)", "Calories": "35 cal" },
-  { "Food": "Bell Pepper", "Serving": "1 pepper (73 g)", "Calories": "15 cal" },
-  { "Food": "Black Olives", "Serving": "1 olive (2.7 g)", "Calories": "2 cal" },
-  { "Food": "Broccoli", "Serving": "1 bunch (608 g)", "Calories": "207 cal" },
+  { "Food": "Beetroot", "Serving": "1 beet (82 g)", "Calories": "35 cal", "Carbs": "7.8 g", "Fat": "0.1 g", "Protein": "1.3 g" },
+  { "Food": "Bell Pepper", "Serving": "1 pepper (73 g)", "Calories": "15 cal", "Carbs": "3.5 g", "Fat": "0.1 g", "Protein": "0.6 g" },
+  { "Food": "Black Olives", "Serving": "1 olive (2.7 g)", "Calories": "2 cal", "Carbs": "0.1 g", "Fat": "0.2 g", "Protein": "0.0 g" },
+  { "Food": "Broccoli", "Serving": "1 bunch (608 g)", "Calories": "207 cal", "Carbs": "40.7 g", "Fat": "2.4 g", "Protein": "17.0 g" },
   {
     "Food": "Brussels Sprouts",
     "Serving": "1 sprout (19 g)",
-    "Calories": "8 cal"
+    "Calories": "8 cal",
+    "Carbs": "1.7 g",
+    "Fat": "0.1 g",
+    "Protein": "0.7 g"
   },
-  { "Food": "Cabbage", "Serving": "1 head (908 g)", "Calories": "227 cal" },
-  { "Food": "Capsicum", "Serving": "1 pepper (45 g)", "Calories": "12 cal" },
-  { "Food": "Carrot", "Serving": "1 carrot (61 g)", "Calories": "25 cal" },
+  { "Food": "Cabbage", "Serving": "1 head (908 g)", "Calories": "227 cal", "Carbs": "53.1 g", "Fat": "1.8 g", "Protein": "11.7 g" },
+  { "Food": "Capsicum", "Serving": "1 pepper (45 g)", "Calories": "12 cal", "Carbs": "2.9 g", "Fat": "0.1 g", "Protein": "0.4 g" },
+  { "Food": "Carrot", "Serving": "1 carrot (61 g)", "Calories": "25 cal", "Carbs": "5.8 g", "Fat": "0.1 g", "Protein": "0.6 g" },
   {
     "Food": "Cauliflower",
     "Serving": "1 floweret (13 g)",
-    "Calories": "3 cal"
+    "Calories": "3 cal",
+    "Carbs": "0.5 g",
+    "Fat": "0.1 g",
+    "Protein": "0.3 g"
   },
-  { "Food": "Celery", "Serving": "1 stalk (40 g)", "Calories": "6 cal" },
-  { "Food": "Chard", "Serving": "1 leaf (48 g)", "Calories": "9 cal" },
+  { "Food": "Celery", "Serving": "1 stalk (40 g)", "Calories": "6 cal", "Carbs": "1.5 g", "Fat": "0.1 g", "Protein": "0.3 g" },
+  { "Food": "Chard", "Serving": "1 leaf (48 g)", "Calories": "9 cal", "Carbs": "1.8 g", "Fat": "0.1 g", "Protein": "0.9 g" },
   {
     "Food": "Cherry Tomato",
     "Serving": "1 cherry tomato (20 g)",
-    "Calories": "20 cal"
+    "Calories": "20 cal",
+    "Carbs": "1.0 g",
+    "Fat": "0.1 g",
+    "Protein": "0.2 g"
   },
-  { "Food": "Chicory", "Serving": "1 head (53 g)", "Calories": "38 cal" },
+  { "Food": "Chicory", "Serving": "1 head (53 g)", "Calories": "38 cal", "Carbs": "8.7 g", "Fat": "0.1 g", "Protein": "1.4 g" },
   {
     "Food": "Chinese Cabbage",
     "Serving": "1 head (840 g)",
-    "Calories": "134 cal"
+    "Calories": "134 cal",
+    "Carbs": "25.2 g",
+    "Fat": "1.7 g",
+    "Protein": "12.6 g"
   },
-  { "Food": "Chives", "Serving": "1 tbsp, chopped (3 g)", "Calories": "1 cal" },
+  { "Food": "Chives", "Serving": "1 tbsp, chopped (3 g)", "Calories": "1 cal", "Carbs": "0.1 g", "Fat": "0.0 g", "Protein": "0.1 g" },
   {
     "Food": "Collard Greens",
     "Serving": "1 cup, raw (36 g)",
-    "Calories": "12 cal"
+    "Calories": "12 cal",
+    "Carbs": "2.0 g",
+    "Fat": "0.2 g",
+    "Protein": "1.1 g"
   },
-  { "Food": "Corn", "Serving": "1 cup (154 g)", "Calories": "562 cal" },
+  { "Food": "Corn", "Serving": "1 cup (154 g)", "Calories": "562 cal", "Carbs": "123.1 g", "Fat": "2.1 g", "Protein": "15.6 g" },
   {
     "Food": "Courgette",
     "Serving": "1 courgette (196 g)",
-    "Calories": "33 cal"
+    "Calories": "33 cal",
+    "Carbs": "6.1 g",
+    "Fat": "0.6 g",
+    "Protein": "2.4 g"
   },
   {
     "Food": "Creamed Spinach",
     "Serving": "1 cup (200 g)",
-    "Calories": "148 cal"
+    "Calories": "148 cal",
+    "Carbs": "12.5 g",
+    "Fat": "8.2 g",
+    "Protein": "7.6 g"
   },
-  { "Food": "Cucumber", "Serving": "1 cucumber (410 g)", "Calories": "66 cal" },
+  { "Food": "Cucumber", "Serving": "1 cucumber (410 g)", "Calories": "66 cal", "Carbs": "15.6 g", "Fat": "0.8 g", "Protein": "2.9 g" },
   {
     "Food": "Eggplant",
     "Serving": "1 eggplant (458 g)",
-    "Calories": "115 cal"
+    "Calories": "115 cal",
+    "Carbs": "27.5 g",
+    "Fat": "0.9 g",
+    "Protein": "4.6 g"
   },
-  { "Food": "Endive", "Serving": "1 head (513 g)", "Calories": "87 cal" },
-  { "Food": "Fennel", "Serving": "1 bulb (234 g)", "Calories": "73 cal" },
-  { "Food": "Garlic", "Serving": "1 clove (3 g)", "Calories": "4 cal" },
-  { "Food": "Gherkin", "Serving": "1 gherkin (65 g)", "Calories": "9 cal" },
-  { "Food": "Gourd", "Serving": "1 gourd (771 g)", "Calories": "108 cal" },
-  { "Food": "Green Beans", "Serving": "1 cup (110 g)", "Calories": "34 cal" },
-  { "Food": "Green Olives", "Serving": "1 olive (2.7 g)", "Calories": "2 cal" },
+  { "Food": "Endive", "Serving": "1 head (513 g)", "Calories": "87 cal", "Carbs": "17.9 g", "Fat": "1.0 g", "Protein": "6.2 g" },
+  { "Food": "Fennel", "Serving": "1 bulb (234 g)", "Calories": "73 cal", "Carbs": "17.0 g", "Fat": "0.5 g", "Protein": "2.9 g" },
+  { "Food": "Garlic", "Serving": "1 clove (3 g)", "Calories": "4 cal", "Carbs": "1.0 g", "Fat": "0.0 g", "Protein": "0.2 g" },
+  { "Food": "Gherkin", "Serving": "1 gherkin (65 g)", "Calories": "9 cal", "Carbs": "1.9 g", "Fat": "0.1 g", "Protein": "0.4 g" },
+  { "Food": "Gourd", "Serving": "1 gourd (771 g)", "Calories": "108 cal", "Carbs": "26.5 g", "Fat": "0.8 g", "Protein": "3.9 g" },
+  { "Food": "Green Beans", "Serving": "1 cup (110 g)", "Calories": "34 cal", "Carbs": "7.9 g", "Fat": "0.2 g", "Protein": "2.0 g" },
+  { "Food": "Green Olives", "Serving": "1 olive (2.7 g)", "Calories": "2 cal", "Carbs": "0.1 g", "Fat": "0.2 g", "Protein": "0.0 g" },
   {
     "Food": "Green Onion",
     "Serving": "1 green onion (15 g)",
-    "Calories": "5 cal"
+    "Calories": "5 cal",
+    "Carbs": "1.1 g",
+    "Fat": "0.0 g",
+    "Protein": "0.3 g"
   },
-  { "Food": "Horseradish", "Serving": "1 tbsp (15 g)", "Calories": "7 cal" },
-  { "Food": "Kale", "Serving": "1 cup, chopped (67 g)", "Calories": "33 cal" },
+  { "Food": "Horseradish", "Serving": "1 tbsp (15 g)", "Calories": "7 cal", "Carbs": "1.7 g", "Fat": "0.1 g", "Protein": "0.2 g" },
+  { "Food": "Kale", "Serving": "1 cup, chopped (67 g)", "Calories": "33 cal", "Carbs": "6.7 g", "Fat": "0.5 g", "Protein": "2.2 g" },
   {
     "Food": "Kohlrabi",
     "Serving": "1 kohlrabi (400 g)",
-    "Calories": "108 cal"
+    "Calories": "108 cal",
+    "Carbs": "24.0 g",
+    "Fat": "0.4 g",
+    "Protein": "6.0 g"
   },
-  { "Food": "Kumara", "Serving": "1 kumara (130 g)", "Calories": "112 cal" },
-  { "Food": "Leek", "Serving": "1 leek (89 g)", "Calories": "54 cal" },
-  { "Food": "Lettuce", "Serving": "1 head (600 g)", "Calories": "90 cal" },
-  { "Food": "Mushrooms", "Serving": "1 mushroom (5.4 g)", "Calories": "1 cal" },
+  { "Food": "Kumara", "Serving": "1 kumara (130 g)", "Calories": "112 cal", "Carbs": "26.1 g", "Fat": "0.1 g", "Protein": "1.6 g" },
+  { "Food": "Leek", "Serving": "1 leek (89 g)", "Calories": "54 cal", "Carbs": "12.6 g", "Fat": "0.3 g", "Protein": "1.3 g" },
+  { "Food": "Lettuce", "Serving": "1 head (600 g)", "Calories": "90 cal", "Carbs": "17.4 g", "Fat": "1.8 g", "Protein": "7.2 g" },
+  { "Food": "Mushrooms", "Serving": "1 mushroom (5.4 g)", "Calories": "1 cal", "Carbs": "0.2 g", "Fat": "0.0 g", "Protein": "0.1 g" },
   {
     "Food": "Mustard Greens",
     "Serving": "1 cup, chopped (56 g)",
-    "Calories": "15 cal"
+    "Calories": "15 cal",
+    "Carbs": "2.6 g",
+    "Fat": "0.2 g",
+    "Protein": "1.6 g"
   },
-  { "Food": "Nori", "Serving": "1 sheet (2.6 g)", "Calories": "1 cal" },
-  { "Food": "Okra", "Serving": "1 pod (12 g)", "Calories": "4 cal" },
+  { "Food": "Nori", "Serving": "1 sheet (2.6 g)", "Calories": "1 cal", "Carbs": "0.1 g", "Fat": "0.0 g", "Protein": "0.2 g" },
+  { "Food": "Okra", "Serving": "1 pod (12 g)", "Calories": "4 cal", "Carbs": "0.8 g", "Fat": "0.1 g", "Protein": "0.4 g" },
   { "Food": "Olives", "Serving": "1 olive (2.7 g)", "Calories": "2 cal" },
-  { "Food": "Onion", "Serving": "1 onion (85 g)", "Calories": "34 cal" },
-  { "Food": "Parsnips", "Serving": "1 parsnip (170 g)", "Calories": "128 cal" },
-  { "Food": "Peas", "Serving": "1 cup (98 g)", "Calories": "79 cal" },
-  { "Food": "Pepper", "Serving": "1 pepper (75 g)", "Calories": "20 cal" },
-  { "Food": "Potato", "Serving": "1 potato (213 g)", "Calories": "164 cal" },
-  { "Food": "Pumpkin", "Serving": "1 pumpkin (196 g)", "Calories": "51 cal" },
-  { "Food": "Radishes", "Serving": "1 radish (4.5 g)", "Calories": "1 cal" },
-  { "Food": "Red Cabbage", "Serving": "1 leaf (22 g)", "Calories": "7 cal" },
+  { "Food": "Onion", "Serving": "1 onion (85 g)", "Calories": "34 cal", "Carbs": "8.0 g", "Fat": "0.1 g", "Protein": "0.9 g" },
+  { "Food": "Parsnips", "Serving": "1 parsnip (170 g)", "Calories": "128 cal", "Carbs": "30.6 g", "Fat": "0.5 g", "Protein": "2.4 g" },
+  { "Food": "Peas", "Serving": "1 cup (98 g)", "Calories": "79 cal", "Carbs": "14.5 g", "Fat": "0.3 g", "Protein": "5.2 g" },
+  { "Food": "Pepper", "Serving": "1 pepper (75 g)", "Calories": "20 cal", "Carbs": "4.8 g", "Fat": "0.2 g", "Protein": "0.7 g" },
+  { "Food": "Potato", "Serving": "1 potato (213 g)", "Calories": "164 cal", "Carbs": "37.1 g", "Fat": "0.2 g", "Protein": "4.3 g" },
+  { "Food": "Pumpkin", "Serving": "1 pumpkin (196 g)", "Calories": "51 cal", "Carbs": "12.0 g", "Fat": "0.2 g", "Protein": "1.8 g" },
+  { "Food": "Radishes", "Serving": "1 radish (4.5 g)", "Calories": "1 cal", "Carbs": "0.2 g", "Fat": "0.0 g", "Protein": "0.1 g" },
+  { "Food": "Red Cabbage", "Serving": "1 leaf (22 g)", "Calories": "7 cal", "Carbs": "1.6 g", "Fat": "0.0 g", "Protein": "0.4 g" },
   {
     "Food": "Rutabaga",
     "Serving": "1 rutabaga (386 g)",
-    "Calories": "147 cal"
+    "Calories": "147 cal",
+    "Carbs": "33.3 g",
+    "Fat": "0.4 g",
+    "Protein": "4.6 g"
   },
-  { "Food": "Shallots", "Serving": "1 shallot (25 g)", "Calories": "18 cal" },
-  { "Food": "Spinach", "Serving": "1 bunch (340 g)", "Calories": "78 cal" },
-  { "Food": "Squash", "Serving": "1 squash (196 g)", "Calories": "88 cal" },
+  { "Food": "Shallots", "Serving": "1 shallot (25 g)", "Calories": "18 cal", "Carbs": "4.2 g", "Fat": "0.0 g", "Protein": "0.8 g" },
+  { "Food": "Spinach", "Serving": "1 bunch (340 g)", "Calories": "78 cal", "Carbs": "12.2 g", "Fat": "1.4 g", "Protein": "9.5 g" },
+  { "Food": "Squash", "Serving": "1 squash (196 g)", "Calories": "88 cal", "Carbs": "22.5 g", "Fat": "0.4 g", "Protein": "1.8 g" },
   {
     "Food": "Sweet Potato",
     "Serving": "1 potato (130 g)",
-    "Calories": "112 cal"
+    "Calories": "112 cal",
+    "Carbs": "26.0 g",
+    "Fat": "0.1 g",
+    "Protein": "2.0 g"
   },
-  { "Food": "Tomato", "Serving": "1 tomato (111 g)", "Calories": "20 cal" },
+  { "Food": "Tomato", "Serving": "1 tomato (111 g)", "Calories": "20 cal", "Carbs": "4.3 g", "Fat": "0.2 g", "Protein": "1.0 g" },
   {
     "Food": "Turnip Greens",
     "Serving": "1 turnip green (170 g)",
-    "Calories": "34 cal"
+    "Calories": "34 cal",
+    "Carbs": "7.1 g",
+    "Fat": "0.3 g",
+    "Protein": "3.4 g"
   },
-  { "Food": "Turnips", "Serving": "1 turnip (122 g)", "Calories": "34 cal" },
-  { "Food": "Wasabi", "Serving": "1 root (169 g)", "Calories": "184 cal" },
+  { "Food": "Turnips", "Serving": "1 turnip (122 g)", "Calories": "34 cal", "Carbs": "7.8 g", "Fat": "0.1 g", "Protein": "1.1 g" },
+  { "Food": "Wasabi", "Serving": "1 root (169 g)", "Calories": "184 cal", "Carbs": "42.3 g", "Fat": "0.7 g", "Protein": "6.0 g" },
   {
     "Food": "Winter Squash",
     "Serving": "1 squash (431 g)",
-    "Calories": "147 cal"
+    "Calories": "147 cal",
+    "Carbs": "38.0 g",
+    "Fat": "0.3 g",
+    "Protein": "2.6 g"
   },
-  { "Food": "Zucchini", "Serving": "1 zucchini (196 g)", "Calories": "33 cal" },
-  { "Food": "Acai", "Serving": "1 oz. (28.35 g)", "Calories": "20 cal" },
-  { "Food": "Apple", "Serving": "1 apple (182 g)", "Calories": "95 cal" },
-  { "Food": "Applesauce", "Serving": "1 cup (246 g)", "Calories": "167 cal" },
-  { "Food": "Apricot", "Serving": "1 apricot (35 g)", "Calories": "17 cal" },
+  { "Food": "Zucchini", "Serving": "1 zucchini (196 g)", "Calories": "33 cal", "Carbs": "6.1 g", "Fat": "0.6 g", "Protein": "2.4 g" },
+  { "Food": "Acai", "Serving": "1 oz. (28.35 g)", "Calories": "20 cal", "Carbs": "1.4 g", "Fat": "1.3 g", "Protein": "0.3 g" },
+  { "Food": "Apple", "Serving": "1 apple (182 g)", "Calories": "95 cal", "Carbs": "25.1 g", "Fat": "0.3 g", "Protein": "0.5 g" },
+  { "Food": "Applesauce", "Serving": "1 cup (246 g)", "Calories": "167 cal", "Carbs": "43.0 g", "Fat": "0.5 g", "Protein": "0.4 g" },
+  { "Food": "Apricot", "Serving": "1 apricot (35 g)", "Calories": "17 cal", "Carbs": "3.9 g", "Fat": "0.1 g", "Protein": "0.5 g" },
   { "Food": "Avocado", "Serving": "1 avocado (200 g)", "Calories": "320 cal" },
   { "Food": "Banana", "Serving": "1 banana (125 g)", "Calories": "111 cal" },
-  { "Food": "Blackberries", "Serving": "1 cup (144 g)", "Calories": "62 cal" },
+  { "Food": "Blackberries", "Serving": "1 cup (144 g)", "Calories": "62 cal", "Carbs": "14.7 g", "Fat": "0.7 g", "Protein": "2.0 g" },
   {
     "Food": "Blood Oranges",
     "Serving": "1 serving (140 g)",
-    "Calories": "70 cal"
+    "Calories": "70 cal",
+    "Carbs": "17.6 g",
+    "Fat": "0.2 g",
+    "Protein": "1.3 g"
   },
-  { "Food": "Blueberries", "Serving": "1 cup (148 g)", "Calories": "84 cal" },
-  { "Food": "Cantaloupe", "Serving": "1 wedge (69 g)", "Calories": "23 cal" },
-  { "Food": "Cherries", "Serving": "1 cherry (8 g)", "Calories": "4 cal" },
+  { "Food": "Blueberries", "Serving": "1 cup (148 g)", "Calories": "84 cal", "Carbs": "21.4 g", "Fat": "0.5 g", "Protein": "1.1 g" },
+  { "Food": "Cantaloupe", "Serving": "1 wedge (69 g)", "Calories": "23 cal", "Carbs": "5.7 g", "Fat": "0.1 g", "Protein": "0.6 g" },
+  { "Food": "Cherries", "Serving": "1 cherry (8 g)", "Calories": "4 cal", "Carbs": "1.0 g", "Fat": "0.0 g", "Protein": "0.1 g" },
   {
     "Food": "Clementine",
     "Serving": "1 clementine (74 g)",
-    "Calories": "35 cal"
+    "Calories": "35 cal",
+    "Carbs": "8.9 g",
+    "Fat": "0.1 g",
+    "Protein": "0.6 g"
   },
   { "Food": "Cranberries", "Serving": "1 cup (100 g)", "Calories": "46 cal" },
   { "Food": "Currants", "Serving": "1 cup (112 g)", "Calories": "63 cal" },
@@ -396,63 +453,96 @@
   {
     "Food": "Potato Salad",
     "Serving": "1/3 cup (95 g)",
-    "Calories": "136 cal"
+    "Calories": "136 cal",
+    "Carbs": "12.1 g",
+    "Fat": "8.2 g",
+    "Protein": "2.7 g"
   },
   {
     "Food": "Pulled Pork Sandwich",
     "Serving": "1 sandwich (261 g)",
-    "Calories": "551 cal"
+    "Calories": "551 cal",
+    "Carbs": "47.5 g",
+    "Fat": "24.6 g",
+    "Protein": "32.8 g"
   },
   {
     "Food": "Ramen",
     "Serving": "1 package, dry (85 g)",
-    "Calories": "380 cal"
+    "Calories": "380 cal",
+    "Carbs": "55.7 g",
+    "Fat": "14.5 g",
+    "Protein": "10.1 g"
   },
-  { "Food": "Ravioli", "Serving": "5 ravioli (66 g)", "Calories": "134 cal" },
+  { "Food": "Ravioli", "Serving": "5 ravioli (66 g)", "Calories": "134 cal", "Carbs": "17.8 g", "Fat": "4.9 g", "Protein": "5.6 g" },
   {
     "Food": "Reuben Sandwich",
     "Serving": "1 sandwich (308 g)",
-    "Calories": "641 cal"
+    "Calories": "641 cal",
+    "Carbs": "45.2 g",
+    "Fat": "33.8 g",
+    "Protein": "38.7 g"
   },
-  { "Food": "Roast Beef", "Serving": "1 slice (21 g)", "Calories": "23 cal" },
+  { "Food": "Roast Beef", "Serving": "1 slice (21 g)", "Calories": "23 cal", "Carbs": "0.0 g", "Fat": "0.7 g", "Protein": "4.0 g" },
   {
     "Food": "Roast Dinner",
     "Serving": "1 slice (121 g)",
-    "Calories": "240 cal"
+    "Calories": "240 cal",
+    "Carbs": "12.8 g",
+    "Fat": "12.5 g",
+    "Protein": "21.3 g"
   },
-  { "Food": "Samosa", "Serving": "1 samosa (50 g)", "Calories": "107 cal" },
+  { "Food": "Samosa", "Serving": "1 samosa (50 g)", "Calories": "107 cal", "Carbs": "10.3 g", "Fat": "6.0 g", "Protein": "2.4 g" },
   {
     "Food": "Sausage Roll",
     "Serving": "1 roll (103 g)",
-    "Calories": "361 cal"
+    "Calories": "361 cal",
+    "Carbs": "25.8 g",
+    "Fat": "23.7 g",
+    "Protein": "9.3 g"
   },
   {
     "Food": "Sausage Rolls",
     "Serving": "1 roll (34 g)",
-    "Calories": "101 cal"
+    "Calories": "101 cal",
+    "Carbs": "8.5 g",
+    "Fat": "6.8 g",
+    "Protein": "2.7 g"
   },
   {
     "Food": "Shepherds Pie",
     "Serving": "1 pie (227 g)",
-    "Calories": "159 cal"
+    "Calories": "159 cal",
+    "Carbs": "14.8 g",
+    "Fat": "5.7 g",
+    "Protein": "12.3 g"
   },
   {
     "Food": "Shrimp Cocktail",
     "Serving": "1 oz. (28 g)",
-    "Calories": "130 cal"
+    "Calories": "130 cal",
+    "Carbs": "2.9 g",
+    "Fat": "10.5 g",
+    "Protein": "5.7 g"
   },
-  { "Food": "Sloppy Joe", "Serving": "1/2 cup (142 g)", "Calories": "101 cal" },
-  { "Food": "Sloppy Joes", "Serving": "1 bun (258 g)", "Calories": "397 cal" },
+  { "Food": "Sloppy Joe", "Serving": "1/2 cup (142 g)", "Calories": "101 cal", "Carbs": "9.8 g", "Fat": "3.2 g", "Protein": "9.5 g" },
+  { "Food": "Sloppy Joes", "Serving": "1 bun (258 g)", "Calories": "397 cal", "Carbs": "45.3 g", "Fat": "14.8 g", "Protein": "22.6 g" },
   {
     "Food": "Spaghetti Bolognese",
     "Serving": "1 serving (283 g)",
-    "Calories": "374 cal"
+    "Calories": "374 cal",
+    "Carbs": "44.7 g",
+    "Fat": "12.6 g",
+    "Protein": "19.3 g"
   },
-  { "Food": "Spring Roll", "Serving": "1 roll (140 g)", "Calories": "350 cal" },
+  { "Food": "Spring Roll", "Serving": "1 roll (140 g)", "Calories": "350 cal", "Carbs": "40.5 g", "Fat": "18.2 g", "Protein": "6.3 g" },
   {
     "Food": "Spring Rolls",
     "Serving": "1 roll (140 g)",
-    "Calories": "350 cal"
+    "Calories": "350 cal",
+    "Carbs": "40.5 g",
+    "Fat": "18.2 g",
+    "Protein": "6.3 g"
   },
   { "Food": "Taco", "Serving": "1 taco (98 g)", "Calories": "213 cal" },
   {

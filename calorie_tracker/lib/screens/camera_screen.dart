@@ -630,61 +630,71 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
 // _processPickedImage metodundaki değişiklikler:
 Future<void> _processPickedImage(XFile? image) async {
-  if (image != null) {
+  if (image == null) return;
+  
+  setState(() {
+    _pickedImage = image;
+    _isProcessing = true;
+    _errorMessage = '';
+    _isUploading = true;
+  });
+  
+  try {
+    // Read image bytes
+    final bytes = await image.readAsBytes();
+    
     setState(() {
-      _pickedImage = image;
-      _isProcessing = true;
-      _isUploading = true;
-      _processingProgress = 0.0;
-      _recognizedFood = null;
-      _errorMessage = '';
+      _imageBytes = bytes;
     });
 
-    try {
-      // Load image bytes
-      final bytes = await image.readAsBytes();
+    // Simulate upload progress
+    for (int i = 1; i <= 10; i++) {
+      await Future.delayed(const Duration(milliseconds: 200));
       setState(() {
-        _imageBytes = bytes;
+        _processingProgress = i / 10;
       });
-
-      // Simulate upload progress
-      for (int i = 1; i <= 10; i++) {
-        await Future.delayed(const Duration(milliseconds: 200));
-        setState(() {
-          _processingProgress = i / 10;
-        });
-      }
-
-      setState(() {
-        _isUploading = false;
-        _processingProgress = 0.0;
-      });
-
-      // Process the image with the food recognition service
-      // ÖNEMLİ: Bu satırı değiştiriyoruz
-      final apiResult = await FoodRecognitionService.recognizeFoodFromBytes(bytes, image.name);
-      final result = FoodRecognitionService.convertToFoodItem(apiResult);
-      
-      // Update controllers with the recognized food information
-      _foodNameController.text = result['foodName'] ?? '';
-      _caloriesController.text = result['calories']?.toString() ?? '';
-      _carbsController.text = result['carbs']?.toString() ?? '';
-      _proteinController.text = result['protein']?.toString() ?? '';
-      _fatController.text = result['fat']?.toString() ?? '';
-
-      setState(() {
-        _recognizedFood = result;
-        _isProcessing = false;
-      });
-    } catch (e, stackTrace) {
-      setState(() {
-        _isProcessing = false;
-        _isUploading = false;
-        _errorMessage = 'Yemek tanımada bir sorun oluştu: $e';
-      });
-      // ÖNEMLİ: ErrorService kullanımını düzeltiyoruz
-      ErrorService().logError(e, stackTrace, context: 'food_recognition_error');
     }
+
+    setState(() {
+      _isUploading = false;
+      _processingProgress = 0.0;
+    });
+
+    // Process the image with the food recognition service and match with Firestore
+    // Render'daki yemek tanıma projesi ile Firestore entegrasyonu
+    final result = await FoodRecognitionService.recognizeAndMatchWithFirestore(bytes, image.name);
+    
+    // Update controllers with the recognized food information
+    _foodNameController.text = result['foodName'] ?? '';
+    _caloriesController.text = result['calories']?.toString() ?? '';
+    _carbsController.text = result['carbs']?.toString() ?? '';
+    _proteinController.text = result['protein']?.toString() ?? '';
+    _fatController.text = result['fat']?.toString() ?? '';
+
+    // Show prediction source if available
+    String statusMessage = '';
+    if (result.containsKey('predictionSource')) {
+      statusMessage = 'Kaynak: ${result['predictionSource']}';
+      if (result.containsKey('predictionProbability')) {
+        final probability = (result['predictionProbability'] * 100).toStringAsFixed(1);
+        statusMessage += ' (Güven: %$probability)';
+      }
+    }
+    
+    setState(() {
+      _recognizedFood = result;
+      _isProcessing = false;
+      if (statusMessage.isNotEmpty) {
+        _errorMessage = statusMessage; // Kullanıcıya tahmin kaynağını göster
+      }
+    });
+  } catch (e, stackTrace) {
+    setState(() {
+      _isProcessing = false;
+      _isUploading = false;
+      _errorMessage = 'Yemek tanımada bir sorun oluştu: $e';
+    });
+    ErrorService().logError(e, stackTrace, context: 'food_recognition_error');
   }
 }
 

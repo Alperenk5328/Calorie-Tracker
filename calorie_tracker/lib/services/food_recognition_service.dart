@@ -6,10 +6,21 @@ import 'package:calorie_tracker/services/error_service.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class FoodRecognitionService {
-  // Vision Processing API URL
-  static const String _apiBaseUrl = 'https://vision-processing.onrender.com';
+  // Vision Processing API URL - Render API
+  static const String _renderApiBaseUrl = 'https://vision-processing.onrender.com';
+  
+  // Yerel FastAPI proxy URL - Web için CORS sorunlarını çözer
+  static String get _apiBaseUrl {
+    // Web platformunda yerel proxy'yi kullan
+    if (kIsWeb) {
+      return 'http://localhost:8000';
+    }
+    // Mobil platformlarda doğrudan Render API'yi kullan
+    return _renderApiBaseUrl;
+  }
   
   // Custom cache manager for storing API responses
   static final DefaultCacheManager _cacheManager = DefaultCacheManager();
@@ -20,53 +31,85 @@ class FoodRecognitionService {
       // Optimize image size before sending to API
       final optimizedImageBytes = await _optimizeImageSize(imageBytes);
       
-      // Create multipart request
-      final request = http.MultipartRequest('POST', Uri.parse('$_apiBaseUrl/tahmin'));
+      // API endpoint belirle - web platformunda proxy'yi kullan
+      final String endpoint = kIsWeb ? '/recognize_base64' : '/tahmin';
+      final Uri apiUrl = Uri.parse('$_apiBaseUrl$endpoint');
       
-      // Add file to request using bytes
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'file', 
-          optimizedImageBytes,
-          filename: fileName
-        )
-      );
-      
-      print('Görüntü işleme API isteği yapılıyor: $_apiBaseUrl/tahmin');
+      print('Görüntü işleme API isteği yapılıyor: $apiUrl');
       print('Görüntü boyutu: ${optimizedImageBytes.length} bytes');
       
-      // Send request with timeout - increased to 60 seconds for slow servers like Render.com
-      final streamedResponse = await request.send().timeout(
-        const Duration(seconds: 60),
-        onTimeout: () {
-          print('API isteği zaman aşımına uğradı - yedek veri aranacak');
-          throw Exception('Bağlantı zaman aşımına uğradı. Lütfen internet bağlantınızı kontrol edin.');
-        },
-      );
-      
-      // Get response
-      final response = await http.Response.fromStream(streamedResponse);
-      
-      print('API yanıtı alındı: ${response.statusCode}');
-      
-      if (response.statusCode == 200) {
-        // Parse response
-        final data = jsonDecode(response.body);
-        print('Yemek tanıma sonucu: $data');
+      // Web platformunda base64 kodlaması kullan
+      if (kIsWeb) {
+        // Base64 kodlaması kullanarak gönder (CORS sorunlarını çözmek için)
+        final base64Image = base64Encode(optimizedImageBytes);
+        final response = await http.post(
+          apiUrl,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'image': 'data:image/jpeg;base64,$base64Image'}),
+        ).timeout(
+          const Duration(seconds: 60),
+          onTimeout: () {
+            print('API isteği zaman aşımına uğradı - yedek veri aranacak');
+            throw Exception('Bağlantı zaman aşımına uğradı. Lütfen internet bağlantınızı kontrol edin.');
+          },
+        );
         
-        // Cache the successful response
-        await _cacheResponse(fileName, data);
+        print('API yanıtı alındı: ${response.statusCode}');
         
-        return data;
-      } else {
-        // Try to get cached response first
-        final cachedData = await _getCachedResponse(fileName);
-        if (cachedData != null) {
-          print('Önbellek verileri kullanılıyor');
-          return cachedData;
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          print('Yemek tanıma sonucu: $data');
+          await _cacheResponse(fileName, data);
+          return data;
+        } else {
+          throw Exception('API hatası: ${response.statusCode} - ${response.body}');
         }
+      } else {
+        // Mobil platformlar için multipart/form-data kullan
+        final request = http.MultipartRequest('POST', apiUrl);
         
-        throw Exception('API hatası: ${response.statusCode} - ${response.reasonPhrase}');
+        // Add file to request using bytes
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'file', 
+            optimizedImageBytes,
+            filename: fileName
+          )
+        );
+        
+        // Send request with timeout
+        final streamedResponse = await request.send().timeout(
+          const Duration(seconds: 60),
+          onTimeout: () {
+            print('API isteği zaman aşımına uğradı - yedek veri aranacak');
+            throw Exception('Bağlantı zaman aşımına uğradı. Lütfen internet bağlantınızı kontrol edin.');
+          },
+        );
+        
+        // Get response
+        final response = await http.Response.fromStream(streamedResponse);
+        
+        print('API yanıtı alındı: ${response.statusCode}');
+        
+        if (response.statusCode == 200) {
+          // Parse response
+          final data = jsonDecode(response.body);
+          print('Yemek tanıma sonucu: $data');
+          
+          // Cache the successful response
+          await _cacheResponse(fileName, data);
+          
+          return data;
+        } else {
+          // Try to get cached response first
+          final cachedData = await _getCachedResponse(fileName);
+          if (cachedData != null) {
+            print('Önbellek verileri kullanılıyor');
+            return cachedData;
+          }
+          
+          throw Exception('API hatası: ${response.statusCode} - ${response.reasonPhrase}');
+        }
       }
     } catch (e, stackTrace) {
       // Log error
@@ -384,5 +427,106 @@ class FoodRecognitionService {
     }
     
     return 'porsiyon';
+  }
+  
+  /// Render'daki yemek tanıma projesini Firestore ile entegre eder.
+  /// Bu metod, görüntüden tanınan yemeği Firestore'daki foods koleksiyonunda arar
+  /// ve eşleşen yemek bilgilerini döndürür.
+  static Future<Map<String, dynamic>> recognizeAndMatchWithFirestore(Uint8List imageBytes, String fileName) async {
+    try {
+      // Önce Render API'den yemek tanıma sonucunu al
+      final renderResult = await recognizeFoodFromBytes(imageBytes, fileName);
+      print('Render API sonucu: $renderResult');
+      
+      // Render API'den yemek tahminini al
+      String? predictedFoodName;
+      double highestProbability = 0.0;
+      
+      // Farklı API yanıt formatlarını kontrol et
+      if (renderResult.containsKey('predictions') && renderResult['predictions'] is List) {
+        // Yeni API formatı: predictions listesi içinde class ve probability
+        final predictions = renderResult['predictions'] as List;
+        for (var prediction in predictions) {
+          if (prediction is Map && 
+              prediction.containsKey('class') && 
+              prediction.containsKey('probability')) {
+            final probability = double.tryParse(prediction['probability'].toString()) ?? 0.0;
+            if (probability > highestProbability) {
+              highestProbability = probability;
+              predictedFoodName = prediction['class'].toString();
+            }
+          }
+        }
+      } else if (renderResult.containsKey('prediction')) {
+        // Eski API formatı: doğrudan prediction ve confidence
+        predictedFoodName = renderResult['prediction'];
+        highestProbability = double.tryParse(renderResult['confidence']?.toString() ?? '0') ?? 0.0;
+      }
+      
+      if (predictedFoodName == null) {
+        // Tahmin bulunamadıysa, dummy veri kullan
+        final dummyData = await getDummyFoodData();
+        return dummyData;
+      }
+      
+      print('En yüksek olasılıklı yemek: $predictedFoodName (Olasılık: $highestProbability)');
+      
+      // Firestore'dan foods koleksiyonunu sorgula
+      final foodsCollection = FirebaseFirestore.instance.collection('foods');
+      final querySnapshot = await foodsCollection
+          .where('foodName', isEqualTo: predictedFoodName)
+          .limit(1)
+          .get();
+      
+      // Eşleşen bir yemek bulundu mu kontrol et
+      if (querySnapshot.docs.isNotEmpty) {
+        final foodData = querySnapshot.docs.first.data();
+        print('Firestore\'da eşleşen yemek bulundu: ${foodData['foodName']}');
+        
+        // Render API'den gelen tahmin olasılığını ekle
+        foodData['predictionProbability'] = highestProbability;
+        foodData['predictionSource'] = 'Render API';
+        
+        return foodData;
+      } else {
+        print('Firestore\'da eşleşen yemek bulunamadı, benzer isimli yemekler aranıyor...');
+        
+        // Tam eşleşme yoksa, benzer isimli yemekleri ara
+        // Örneğin: 'Pizza' yerine 'Pizza Margherita' gibi
+        final similarFoodsSnapshot = await foodsCollection
+            .where('foodName', isGreaterThanOrEqualTo: predictedFoodName)
+            .where('foodName', isLessThanOrEqualTo: predictedFoodName + '\uf8ff')
+            .limit(5)
+            .get();
+        
+        if (similarFoodsSnapshot.docs.isNotEmpty) {
+          final foodData = similarFoodsSnapshot.docs.first.data();
+          print('Benzer isimli yemek bulundu: ${foodData['foodName']}');
+          
+          // Render API'den gelen tahmin olasılığını ekle
+          foodData['predictionProbability'] = highestProbability;
+          foodData['predictionSource'] = 'Render API (benzer eşleşme)';
+          
+          return foodData;
+        }
+        
+        // Hiçbir eşleşme bulunamadıysa, Render API sonucunu kullan
+        print('Hiçbir eşleşme bulunamadı, Render API sonucu kullanılıyor');
+        final foodItem = convertToFoodItem(renderResult);
+        foodItem['predictionProbability'] = highestProbability;
+        foodItem['predictionSource'] = 'Render API (eşleşme yok)';
+        
+        return foodItem;
+      }
+    } catch (e, stackTrace) {
+      // Hata durumunda
+      await ErrorService().logError(e, stackTrace, context: 'recognizeAndMatchWithFirestore');
+      print('Yemek tanıma ve eşleştirme hatası: $e');
+      
+      // Hata durumunda dummy veri döndür
+      final dummyData = await getDummyFoodData();
+      dummyData['predictionError'] = e.toString();
+      return dummyData;
+    }
   }
 }
