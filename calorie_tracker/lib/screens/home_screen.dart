@@ -141,28 +141,31 @@ class _HomeContentState extends State<HomeContent> {
   bool _isLoading = false;
 
   Future<void> _addFood(Map<String, dynamic> food, String mealType) async {
-    setState(() => _isLoading = true);
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        await FirebaseFirestore.instance.collection('user_foods').add({
-          'userId': user.uid,
-          'foodName': food['foodName'],
-          'calories': food['calories'],
-          'mealType': mealType,
-          'timestamp': FieldValue.serverTimestamp(),
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+  setState(() => _isLoading = true);
+  try {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      await FirebaseFirestore.instance.collection('user_foods').add({
+        'userId': user.uid,
+        'foodName': food['foodName'],
+        'calories': food['calories'],
+        'carbs': food['carbohydrates'] ?? 0, // Karbonhidrat değeri
+        'fat': food['fats'] ?? 0,     // Yağ değeri
+        'protein': food['protein'] ?? 0, // Protein değeri
+        'mealType': mealType,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
     }
+  } catch (e) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Hata: ${e.toString()}')),
+      );
+    }
+  } finally {
+    if (mounted) setState(() => _isLoading = false);
   }
+}
 
   Stream<List<Map<String, dynamic>>> _getFoodsByMealType(String mealType) {
   final user = FirebaseAuth.instance.currentUser;
@@ -291,11 +294,6 @@ class _HomeContentState extends State<HomeContent> {
   final ValueNotifier<String> searchQuery = ValueNotifier<String>("");
   final ValueNotifier<List<Map<String, dynamic>>> searchResults = ValueNotifier<List<Map<String, dynamic>>>([]);
 
-  String capitalizeFirstLetter(String text) {
-    if (text.isEmpty) return text;
-    return text[0].toUpperCase() + text.substring(1).toLowerCase();
-  }
-
   void _searchFood(String query) async {
     if (query.isEmpty) {
       searchResults.value = [];
@@ -333,13 +331,8 @@ class _HomeContentState extends State<HomeContent> {
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
               onChanged: (value) {
-                String formattedValue = capitalizeFirstLetter(value.trim());
-                searchController.value = TextEditingValue(
-                  text: formattedValue,
-                  selection: TextSelection.collapsed(offset: formattedValue.length),
-                );
-                searchQuery.value = formattedValue;
-                _searchFood(formattedValue);
+                searchQuery.value = value.trim();
+                _searchFood(searchQuery.value);
               },
             ),
             const SizedBox(height: 10),

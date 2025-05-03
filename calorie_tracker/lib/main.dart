@@ -40,6 +40,7 @@ Future<void> main() async {
           measurementId: dotenv.env['FIREBASE_MEASUREMENT_ID']!,
         ),
       );
+      
     } catch (e, stackTrace) {
       await ErrorService().logError(e, stackTrace, context: 'Firebase initialization');
       // Hata durumunda kullanıcıya gösterilecek bir mesaj eklenebilir
