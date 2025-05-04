@@ -6,6 +6,8 @@ import 'reports_screen.dart';
 import 'setting_screen.dart';
 import 'camera_screen.dart';
 import 'package:calorie_tracker/services/error_service.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'dart:convert';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -140,57 +142,75 @@ class HomeContent extends StatefulWidget {
 class _HomeContentState extends State<HomeContent> {
   bool _isLoading = false;
 
-  Future<void> _addFood(Map<String, dynamic> food, String mealType) async {
-  setState(() => _isLoading = true);
-  try {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      await FirebaseFirestore.instance.collection('user_foods').add({
-        'userId': user.uid,
-        'foodName': food['foodName'],
-        'calories': food['calories'],
-        'carbs': food['carbohydrates'] ?? 0, // Karbonhidrat değeri
-        'fat': food['fats'] ?? 0,     // Yağ değeri
-        'protein': food['protein'] ?? 0, // Protein değeri
-        'mealType': mealType,
-        'timestamp': FieldValue.serverTimestamp(),
-      });
+  Future<void> _addFood(Map<String, dynamic> food, String mealType, int weight) async {
+    setState(() => _isLoading = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        // Calculate nutrients based on weight
+        double caloriesPer100g = food['calories'] / 100;
+        double carbsPer100g = (food['carbohydrates'] ?? 0) / 100;
+        double fatPer100g = (food['fats'] ?? 0) / 100;
+        double proteinPer100g = (food['protein'] ?? 0) / 100;
+
+        double selectedCalories = (caloriesPer100g * weight).roundToDouble();
+        double selectedCarbs = (carbsPer100g * weight).roundToDouble();
+        double selectedFat = (fatPer100g * weight).roundToDouble();
+        double selectedProtein = (proteinPer100g * weight).roundToDouble();
+        
+        // Format date as 'yyyy-MM-dd'
+        String date = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+        await FirebaseFirestore.instance.collection('user_foods').add({
+          'userId': user.uid,
+          'date': date,
+          'foodName': food['label'],
+          'calories': selectedCalories,
+          'carbs': selectedCarbs,
+          'fat': selectedFat,
+          'protein': selectedProtein,
+          'mealType': mealType,
+          'timestamp': FieldValue.serverTimestamp(),
+          'weight': weight.toDouble(),
+        });
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${food['label']} eklendi')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-  } catch (e) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hata: ${e.toString()}')),
-      );
-    }
-  } finally {
-    if (mounted) setState(() => _isLoading = false);
   }
-}
 
   Stream<List<Map<String, dynamic>>> _getFoodsByMealType(String mealType) {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return Stream.value([]);
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Stream.value([]);
 
-  
-  DateTime now = DateTime.now();
-  DateTime todayStart = DateTime(now.year, now.month, now.day); 
+    DateTime now = DateTime.now();
+    DateTime todayStart = DateTime(now.year, now.month, now.day); 
 
-  return FirebaseFirestore.instance
-      .collection('user_foods')
-      .where('userId', isEqualTo: user.uid)
-      .where('mealType', isEqualTo: mealType)
-      .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
-      .orderBy('timestamp', descending: true)
-      .snapshots()
-      .map((snapshot) {
-        return snapshot.docs.map((doc) {
-          final data = doc.data();
-          data['id'] = doc.id;
-          return data;
-        }).toList();
-      });
-}
-
+    return FirebaseFirestore.instance
+        .collection('user_foods')
+        .where('userId', isEqualTo: user.uid)
+        .where('mealType', isEqualTo: mealType)
+        .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
+        .orderBy('timestamp', descending: true)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs.map((doc) {
+            final data = doc.data();
+            data['id'] = doc.id;
+            return data;
+          }).toList();
+        });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -289,82 +309,142 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-  Future<void> _showFoodDialog(String mealType) async {
-  final TextEditingController searchController = TextEditingController();
-  final ValueNotifier<String> searchQuery = ValueNotifier<String>("");
-  final ValueNotifier<List<Map<String, dynamic>>> searchResults = ValueNotifier<List<Map<String, dynamic>>>([]);
-
-  void _searchFood(String query) async {
-    if (query.isEmpty) {
-      searchResults.value = [];
-      return;
-    }
-
-    final snapshot = await FirebaseFirestore.instance
-        .collection('foods')
-        .where('foodName', isGreaterThanOrEqualTo: query)
-        .where('foodName', isLessThan: query + '\uf8ff')
-        .limit(5)
-        .get();
-
-    searchResults.value = snapshot.docs.map((doc) {
-      final data = doc.data();
-      data['id'] = doc.id;
-      return data;
-    }).toList();
+  Widget _buildWeightButton(Map<String, dynamic> food, String mealType, int weight, BuildContext context) {
+    double caloriesPer100g = food['calories'] / 100;
+    int calculatedCalories = (caloriesPer100g * weight).round();
+    
+    return ElevatedButton(
+      onPressed: () {
+        _addFood(food, mealType, weight);
+        Navigator.of(context).pop();
+        Navigator.of(context).pop();
+      },
+      style: ElevatedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text('${weight}g\n${calculatedCalories} kcal', 
+        style: const TextStyle(fontSize: 10), 
+        textAlign: TextAlign.center
+      ),
+    );
   }
 
-  showDialog(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text("$mealType Seç veya Ekle", style: TextStyle(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: searchController,
-              decoration: InputDecoration(
-                labelText: "Yemek Ara",
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onChanged: (value) {
-                searchQuery.value = value.trim();
-                _searchFood(searchQuery.value);
-              },
-            ),
-            const SizedBox(height: 10),
-            ValueListenableBuilder<List<Map<String, dynamic>>>(
-              valueListenable: searchResults,
-              builder: (context, results, _) {
-                if (searchQuery.value.isEmpty) {
-                  return const Text("Aramak için bir şeyler yazın");
-                }
-                if (results.isEmpty) {
-                  return const Text("Sonuç bulunamadı");
-                }
-                return Column(
-                  children: results.map((food) {
-                    return ListTile(
-                      title: Text(food['foodName']),
-                      subtitle: Text("${food['calories']} kalori"),
-                      onTap: () {
-                        _addFood(food, mealType);
-                        Navigator.pop(context); // Diyaloğu kapat
-                      },
-                    );
-                  }).toList(),
-                );
-              },
-            ),
-          ],
-        ),
+  Future<void> _showFoodDialog(String mealType) async {
+    final searchController = TextEditingController();
+    List<Map<String, dynamic>> allFoods = [];
+    List<Map<String, dynamic>> filteredFoods = [];
+    
+    // Load food data from local JSON
+    try {
+      String jsonString = await rootBundle.loadString('assets/food_and_calories.json');
+      List<dynamic> jsonData = jsonDecode(jsonString);
+      allFoods = List<Map<String, dynamic>>.from(jsonData);
+      print('Loaded ${allFoods.length} food items from JSON');
+    } catch (e) {
+      print('Error loading food data: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Yemek verileri yüklenemedi: $e')),
       );
-    },
-  );
-}
+      return;
+    }
+    
+    // Show dialog
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            void searchFood(String query) {
+              setState(() {
+                if (query.isEmpty) {
+                  filteredFoods = [];
+                } else {
+                  filteredFoods = allFoods
+                      .where((food) => 
+                          food['label'].toString().toLowerCase().contains(query.toLowerCase()))
+                      .toList();
+                  print('Found ${filteredFoods.length} foods for query: $query');
+                }
+              });
+            }
+            
+            return AlertDialog(
+              title: Text("$mealType Seç"),
+              content: Container(
+                width: double.maxFinite,
+                height: 400,
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: searchController,
+                      decoration: InputDecoration(
+                        labelText: "Yemek Ara",
+                        prefixIcon: Icon(Icons.search),
+                      ),
+                      onChanged: searchFood,
+                    ),
+                    SizedBox(height: 10),
+                    Expanded(
+                      child: filteredFoods.isEmpty
+                          ? Center(child: Text(searchController.text.isEmpty 
+                              ? "Aramak için bir şeyler yazın" 
+                              : "Sonuç bulunamadı"))
+                          : ListView.builder(
+                              itemCount: filteredFoods.length,
+                              itemBuilder: (context, index) {
+                                final food = filteredFoods[index];
+                                return ListTile(
+                                  title: Text(food['label']),
+                                  subtitle: Text("${food['calories']} kcal (100g)"),
+                                  onTap: () {
+                                    showDialog(
+                                      context: context,
+                                      builder: (context) => AlertDialog(
+                                        title: Text("${food['label']} - Miktar Seç"),
+                                        content: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            _buildWeightButton(food, mealType, 50, context),
+                                            _buildWeightButton(food, mealType, 100, context),
+                                            _buildWeightButton(food, mealType, 150, context),
+                                            _buildWeightButton(food, mealType, 200, context),
+                                            _buildWeightButton(food, mealType, 250, context),
+                                            _buildWeightButton(food, mealType, 300, context),
+                                            _buildWeightButton(food, mealType, 350, context),
+                                            _buildWeightButton(food, mealType, 400, context),
+                                          ],
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(context),
+                                            child: Text("İptal"),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text("İptal"),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 
 
 

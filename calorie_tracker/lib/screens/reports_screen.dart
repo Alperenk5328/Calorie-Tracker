@@ -55,7 +55,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchUserData();
+    _fetchNutrientGoals();
   }
 
   @override
@@ -70,7 +70,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   // Kullanıcı verileri ve hedefleri getiren fonksiyon
   Future<void> _fetchUserData() async {
     await _fetchNutrientGoals();
-    await _fetchDailyNutrients();
   }
 
   // Kullanıcının besin hedeflerini getiren fonksiyon
@@ -91,7 +90,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           _carbGoal = (data['carbGoal'] as num?)?.toDouble() ?? 250.0;
           _fatGoal = (data['fatGoal'] as num?)?.toDouble() ?? 70.0;
           _proteinGoal = (data['proteinGoal'] as num?)?.toDouble() ?? 100.0;
-          
+
           _calorieController.text = _calorieGoal.toString();
           _carbController.text = _carbGoal.toString();
           _fatController.text = _fatGoal.toString();
@@ -113,12 +112,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final carb = double.tryParse(_carbController.text);
       final fat = double.tryParse(_fatController.text);
       final protein = double.tryParse(_proteinController.text);
-      
+
       if (calorie == null || carb == null || fat == null || protein == null ||
           calorie <= 0 || carb <= 0 || fat <= 0 || protein <= 0) {
         throw Exception('Tüm değerler pozitif olmalıdır');
       }
-      
+
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
@@ -136,14 +135,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _proteinGoal = protein;
         _isEditingGoal = false;
       });
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Beslenme hedefleri güncellendi')),
       );
     } catch (e) {
       print('Besin hedefleri güncellenirken hata: $e');
       String errorMessage = 'Besin hedefleri güncellenirken bir hata oluştu';
-      
+
       if (e.toString().contains('pozitif')) {
         errorMessage = 'Tüm değerler pozitif sayı olmalıdır';
       } else if (e.toString().contains('permission-denied')) {
@@ -151,7 +150,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       } else if (e.toString().contains('network')) {
         errorMessage = 'İnternet bağlantınızı kontrol edin';
       }
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(errorMessage)),
@@ -160,105 +159,91 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
-  Future<void> _fetchDailyNutrients() async {
+  Stream<Map<String, dynamic>> _getDailyNutrientsStream() {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    
-    try {
-      // Tek bir sorgu ile son 7 günün verilerini çek
-      final now = DateTime.now();
-      final sevenDaysAgo = now.subtract(const Duration(days: 7));
-      final startDate = DateFormat('yyyy-MM-dd').format(sevenDaysAgo);
-      final endDate = DateFormat('yyyy-MM-dd').format(now);
-      final today = DateFormat('yyyy-MM-dd').format(now);
-      
-      final snapshot = await FirebaseFirestore.instance
-          .collection('user_foods')
-          .where('userId', isEqualTo: user.uid)
-          .where('date', isGreaterThanOrEqualTo: startDate)
-          .where('date', isLessThanOrEqualTo: endDate)
-          .get();
-      
-      Map<String, int> dailyCalories = {};
-      Map<String, double> dailyCarbs = {};
-      Map<String, double> dailyFat = {};
-      Map<String, double> dailyProtein = {};
-      
-      int totalCaloriesToday = 0;
-      double totalCarbsToday = 0;
-      double totalFatToday = 0;
-      double totalProteinToday = 0;
-      
-      // Tüm tarihleri başlangıçta sıfır değerlerle doldur
-      for (int i = 0; i <= 7; i++) {
-        final date = now.subtract(Duration(days: i));
-        final dateString = DateFormat('yyyy-MM-dd').format(date);
-        dailyCalories[dateString] = 0;
-        dailyCarbs[dateString] = 0.0;
-        dailyFat[dateString] = 0.0;
-        dailyProtein[dateString] = 0.0;
-      }
-      
-      // Verileri işle
-      for (var doc in snapshot.docs) {
-        final data = doc.data();
-        final dateString = data['date'] as String? ?? 
-            DateFormat('yyyy-MM-dd').format((data['timestamp'] as Timestamp).toDate());
-        
-        // Tip dönüşümlerini doğru şekilde yap
-        final calories = data['calories'] is String 
-            ? int.tryParse(data['calories'] as String) ?? 0 
-            : (data['calories'] as num?)?.toInt() ?? 0;
-            
-        final carbs = data['carbs'] is String 
-            ? double.tryParse(data['carbs'] as String) ?? 0.0 
-            : (data['carbs'] as num?)?.toDouble() ?? 0.0;
-            
-        final fat = data['fat'] is String 
-            ? double.tryParse(data['fat'] as String) ?? 0.0 
-            : (data['fat'] as num?)?.toDouble() ?? 0.0;
-            
-        final protein = data['protein'] is String 
-            ? double.tryParse(data['protein'] as String) ?? 0.0 
-            : (data['protein'] as num?)?.toDouble() ?? 0.0;
-        
-        // Günlük toplam veriler
-        dailyCalories[dateString] = (dailyCalories[dateString] ?? 0) + calories;
-        dailyCarbs[dateString] = (dailyCarbs[dateString] ?? 0.0) + carbs;
-        dailyFat[dateString] = (dailyFat[dateString] ?? 0.0) + fat;
-        dailyProtein[dateString] = (dailyProtein[dateString] ?? 0.0) + protein;
-        
-        // Bugünkü değerler
-        if (dateString == today) {
-          totalCaloriesToday += calories;
-          totalCarbsToday += carbs;
-          totalFatToday += fat;
-          totalProteinToday += protein;
-        }
-      }
-      
-      if (mounted) {
-        setState(() {
-          _dailyCalories = dailyCalories;
-          _dailyCarbs = dailyCarbs;
-          _dailyFat = dailyFat;
-          _dailyProtein = dailyProtein;
-          
-          _totalCaloriesToday = totalCaloriesToday;
-          _totalCarbsToday = totalCarbsToday;
-          _totalFatToday = totalFatToday;
-          _totalProteinToday = totalProteinToday;
-          
-          // Son 7 gün için tarih seçimini ayarla
-          if (_dailyCalories.isNotEmpty && _selectedDate.isEmpty) {
-            _selectedDate = today;
+    if (user == null) return Stream.value({});
+
+    final now = DateTime.now();
+    final sevenDaysAgo = now.subtract(const Duration(days: 7));
+    final startDate = DateFormat('yyyy-MM-dd').format(sevenDaysAgo);
+    final endDate = DateFormat('yyyy-MM-dd').format(now);
+    final today = DateFormat('yyyy-MM-dd').format(now);
+
+    return FirebaseFirestore.instance
+        .collection('user_foods')
+        .where('userId', isEqualTo: user.uid)
+        .snapshots()
+        .map((snapshot) {
+          Map<String, int> dailyCalories = {};
+          Map<String, double> dailyCarbs = {};
+          Map<String, double> dailyFat = {};
+          Map<String, double> dailyProtein = {};
+
+          int totalCaloriesToday = 0;
+          double totalCarbsToday = 0;
+          double totalFatToday = 0;
+          double totalProteinToday = 0;
+
+          // Tüm tarihleri başlangıçta sıfır değerlerle doldur
+          for (int i = 0; i <= 7; i++) {
+            final date = now.subtract(Duration(days: i));
+            final dateString = DateFormat('yyyy-MM-dd').format(date);
+            dailyCalories[dateString] = 0;
+            dailyCarbs[dateString] = 0.0;
+            dailyFat[dateString] = 0.0;
+            dailyProtein[dateString] = 0.0;
           }
+
+          // Tüm yemekleri topla
+          for (var doc in snapshot.docs) {
+            final data = doc.data();
+            // Timestamp'i tarihe çevir veya varsa date alanını kullan
+            final dateString = data['date'] as String? ??
+                DateFormat('yyyy-MM-dd').format((data['timestamp'] as Timestamp).toDate());
+
+            // Tip dönüşümlerini doğru şekilde yap
+            final calories = data['calories'] is String
+                ? int.tryParse(data['calories'] as String) ?? 0
+                : (data['calories'] as num?)?.toInt() ?? 0;
+
+            final carbs = data['carbs'] is String
+                ? double.tryParse(data['carbs'] as String) ?? 0.0
+                : (data['carbs'] as num?)?.toDouble() ?? 0.0;
+
+            final fat = data['fat'] is String
+                ? double.tryParse(data['fat'] as String) ?? 0.0
+                : (data['fat'] as num?)?.toDouble() ?? 0.0;
+
+            final protein = data['protein'] is String
+                ? double.tryParse(data['protein'] as String) ?? 0.0
+                : (data['protein'] as num?)?.toDouble() ?? 0.0;
+
+            // Günlük toplam veriler
+            dailyCalories[dateString] = (dailyCalories[dateString] ?? 0) + calories;
+            dailyCarbs[dateString] = (dailyCarbs[dateString] ?? 0.0) + carbs;
+            dailyFat[dateString] = (dailyFat[dateString] ?? 0.0) + fat;
+            dailyProtein[dateString] = (dailyProtein[dateString] ?? 0.0) + protein;
+
+            // Bugünkü değerler
+            if (dateString == today) {
+              totalCaloriesToday += calories;
+              totalCarbsToday += carbs;
+              totalFatToday += fat;
+              totalProteinToday += protein;
+            }
+          }
+
+          return {
+            'dailyCalories': dailyCalories,
+            'dailyCarbs': dailyCarbs,
+            'dailyFat': dailyFat,
+            'dailyProtein': dailyProtein,
+            'totalCaloriesToday': totalCaloriesToday,
+            'totalCarbsToday': totalCarbsToday,
+            'totalFatToday': totalFatToday,
+            'totalProteinToday': totalProteinToday
+          };
         });
-      }
-    } catch (e) {
-      print('Günlük besin değerleri getirilirken hata: $e');
-      // Hata durumunda kullanıcıya bildirim gösterilebilir
-    }
   }
 
   // Grafik gösterimi için son 7 günlük verileri hazırlama
@@ -268,15 +253,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final date = DateTime.now().subtract(Duration(days: i));
       last7Days.add(DateFormat('yyyy-MM-dd').format(date));
     }
-    
+
     final barGroups = <BarChartGroupData>[];
     for (int i = 0; i < last7Days.length; i++) {
       final date = last7Days[i];
       final calories = _dailyCalories[date] ?? 0;
-      
+
       // Determine bar color based on calorie goal
       final barColor = calories > _calorieGoal ? Colors.red : Colors.green;
-      
+
       barGroups.add(
         BarChartGroupData(
           x: i,
@@ -302,7 +287,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final now = DateTime.now();
     final date = now.subtract(Duration(days: 6 - value.toInt()));
     final text = DateFormat('dd/MM').format(date);
-    
+
     return SideTitleWidget(
       axisSide: meta.axisSide,
       space: 8,
@@ -367,7 +352,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final progress = goal > 0 ? (current / goal).clamp(0.0, 2.0) : 0.0;
     // Determine color based on progress
     final progressColor = progress > 1.0 ? Colors.red : color;
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -614,23 +599,53 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _fetchDailyNutrients,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_isEditingGoal)
-                _buildEditGoalsForm()
-              else
-                _buildTodayNutrientSummary(),
-              const SizedBox(height: 16),
-              _buildWeeklyOverview(),
-              const SizedBox(height: 16),
-              _buildDailyNutritionSummary(),
-            ],
-          ),
+        onRefresh: () async {
+          // Refresh the stream by restarting it
+          setState(() {
+            // Force a rebuild
+          });
+        },
+        child: StreamBuilder<Map<String, dynamic>>(
+          stream: _getDailyNutrientsStream(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              return Center(child: Text('Hata: ${snapshot.error}'));
+            }
+
+            final data = snapshot.data ?? {};
+
+            // Update state with the latest data
+            _dailyCalories = data['dailyCalories'] ?? {};
+            _dailyCarbs = data['dailyCarbs'] ?? {};
+            _dailyFat = data['dailyFat'] ?? {};
+            _dailyProtein = data['dailyProtein'] ?? {};
+            _totalCaloriesToday = data['totalCaloriesToday'] ?? 0;
+            _totalCarbsToday = data['totalCarbsToday'] ?? 0.0;
+            _totalFatToday = data['totalFatToday'] ?? 0.0;
+            _totalProteinToday = data['totalProteinToday'] ?? 0.0;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_isEditingGoal)
+                    _buildEditGoalsForm()
+                  else
+                    _buildTodayNutrientSummary(),
+                  const SizedBox(height: 16),
+                  _buildWeeklyOverview(),
+                  const SizedBox(height: 16),
+                  _buildDailyNutritionSummary(),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
