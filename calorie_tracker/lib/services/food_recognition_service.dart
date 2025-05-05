@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:calorie_tracker/services/error_service.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 class FoodRecognitionService {
   // Vision Processing API URL - Render API
@@ -429,10 +430,48 @@ class FoodRecognitionService {
     return 'porsiyon';
   }
   
-  /// Render'daki yemek tanıma projesini Firestore ile entegre eder.
-  /// Bu metod, görüntüden tanınan yemeği Firestore'daki foods koleksiyonunda arar
+  /// Yerel JSON dosyasından yemek verilerini yükler
+  static Future<List<Map<String, dynamic>>> _loadFoodData() async {
+    try {
+      // JSON dosyasını oku
+      final String jsonString = await rootBundle.loadString('assets/food_and_calories.json');
+      final List<dynamic> jsonData = json.decode(jsonString);
+      
+      // JSON verisini Map listesine dönüştür
+      return jsonData.map((item) => item as Map<String, dynamic>).toList();
+    } catch (e, stackTrace) {
+      await ErrorService().logError(e, stackTrace, context: '_loadFoodData');
+      print('JSON dosyasını okuma hatası: $e');
+      return [];
+    }
+  }
+
+  /// Yemek adına göre benzerlik skoru hesaplar (basit string karşılaştırma)
+  static double _calculateSimilarity(String food1, String food2) {
+    // Küçük harfe çevir ve boşlukları kaldır
+    final s1 = food1.toLowerCase().replaceAll('_', ' ');
+    final s2 = food2.toLowerCase().replaceAll('_', ' ');
+    
+    // Tam eşleşme varsa en yüksek skoru döndür
+    if (s1 == s2) return 1.0;
+    
+    // Birisi diğerini içeriyorsa yüksek bir skor döndür
+    if (s1.contains(s2) || s2.contains(s1)) return 0.8;
+    
+    // Basit bir benzerlik hesaplaması - ortak karakterlerin oranı
+    final Set<String> chars1 = s1.split('').toSet();
+    final Set<String> chars2 = s2.split('').toSet();
+    
+    final intersection = chars1.intersection(chars2).length;
+    final union = chars1.union(chars2).length;
+    
+    return intersection / union;
+  }
+
+  /// Render'daki yemek tanıma projesini yerel JSON dosyası ile entegre eder.
+  /// Bu metod, görüntüden tanınan yemeği yerel JSON dosyasında arar
   /// ve eşleşen yemek bilgilerini döndürür.
-  static Future<Map<String, dynamic>> recognizeAndMatchWithFirestore(Uint8List imageBytes, String fileName) async {
+  static Future<Map<String, dynamic>> recognizeAndMatchWithLocalData(Uint8List imageBytes, String fileName) async {
     try {
       // Önce Render API'den yemek tanıma sonucunu al
       final renderResult = await recognizeFoodFromBytes(imageBytes, fileName);
@@ -457,6 +496,27 @@ class FoodRecognitionService {
             }
           }
         }
+      } else if (renderResult.containsKey('tahminler') && renderResult['tahminler'] is List) {
+        // Türkçe API formatı: tahminler listesi içinde etiket ve olasılık
+        final tahminler = renderResult['tahminler'] as List;
+        for (var tahmin in tahminler) {
+          if (tahmin is Map && tahmin.containsKey('etiket')) {
+            // Olasılık alanını kontrol et
+            dynamic probabilityValue;
+            if (tahmin.containsKey('olasilik')) {
+              probabilityValue = tahmin['olasilik'];
+            }
+            
+            if (probabilityValue != null) {
+              final probability = double.tryParse(probabilityValue.toString()) ?? 0.0;
+              if (probability > highestProbability) {
+                highestProbability = probability;
+                predictedFoodName = tahmin['etiket'].toString();
+                print('Bulunan yemek: ${tahmin['etiket']} - Olasilik: $probability');
+              }
+            }
+          }
+        }
       } else if (renderResult.containsKey('prediction')) {
         // Eski API formatı: doğrudan prediction ve confidence
         predictedFoodName = renderResult['prediction'];
@@ -469,49 +529,54 @@ class FoodRecognitionService {
         return dummyData;
       }
       
-      print('En yüksek olasılıklı yemek: $predictedFoodName (Olasılık: $highestProbability)');
+      print('En yüksek olasilikli yemek: $predictedFoodName (Olasilik: $highestProbability)');
       
-      // Firestore'dan foods koleksiyonunu sorgula
-      final foodsCollection = FirebaseFirestore.instance.collection('foods');
-      final querySnapshot = await foodsCollection
-          .where('foodName', isEqualTo: predictedFoodName)
-          .limit(1)
-          .get();
+      // Yerel JSON dosyasından yemek verilerini yükle
+      final foodData = await _loadFoodData();
       
-      // Eşleşen bir yemek bulundu mu kontrol et
-      if (querySnapshot.docs.isNotEmpty) {
-        final foodData = querySnapshot.docs.first.data();
-        print('Firestore\'da eşleşen yemek bulundu: ${foodData['foodName']}');
+      // En iyi eşleşmeyi bul
+      Map<String, dynamic>? bestMatch;
+      double bestSimilarity = 0.0;
+      
+      for (final food in foodData) {
+        final String label = food['label'] ?? '';
+        final double similarity = _calculateSimilarity(label, predictedFoodName);
         
-        // Render API'den gelen tahmin olasılığını ekle
-        foodData['predictionProbability'] = highestProbability;
-        foodData['predictionSource'] = 'Render API';
-        
-        return foodData;
-      } else {
-        print('Firestore\'da eşleşen yemek bulunamadı, benzer isimli yemekler aranıyor...');
-        
-        // Tam eşleşme yoksa, benzer isimli yemekleri ara
-        // Örneğin: 'Pizza' yerine 'Pizza Margherita' gibi
-        final similarFoodsSnapshot = await foodsCollection
-            .where('foodName', isGreaterThanOrEqualTo: predictedFoodName)
-            .where('foodName', isLessThanOrEqualTo: predictedFoodName + '\uf8ff')
-            .limit(5)
-            .get();
-        
-        if (similarFoodsSnapshot.docs.isNotEmpty) {
-          final foodData = similarFoodsSnapshot.docs.first.data();
-          print('Benzer isimli yemek bulundu: ${foodData['foodName']}');
-          
-          // Render API'den gelen tahmin olasılığını ekle
-          foodData['predictionProbability'] = highestProbability;
-          foodData['predictionSource'] = 'Render API (benzer eşleşme)';
-          
-          return foodData;
+        if (similarity > bestSimilarity) {
+          bestSimilarity = similarity;
+          bestMatch = food;
         }
+      }
+      
+      // Eşleşme bulundu mu kontrol et (benzerlik skoru 0.5'ten büyükse kabul et)
+      if (bestMatch != null && bestSimilarity > 0.5) {
+        print('JSON dosyasında eşleşen yemek bulundu: ${bestMatch['label']} (Benzerlik: $bestSimilarity)');
+        
+        // Render API'den gelen tahmin olasılığını ekle ve yemek bilgilerini döndür
+        final result = {
+          'id': DateTime.now().millisecondsSinceEpoch.toString(),
+          'foodName': bestMatch['label'],
+          'calories': bestMatch['calories'] ?? 0,
+          'carbs': bestMatch['carbohydrates'] ?? 0,
+          'protein': bestMatch['protein'] ?? 0,
+          'fat': bestMatch['fats'] ?? 0,
+          'fiber': bestMatch['fiber'] ?? 0,
+          'sugar': bestMatch['sugars'] ?? 0,
+          'serving': '${bestMatch['weight'] ?? 100}g',
+          'servingAmount': '1',
+          'servingUnit': 'porsiyon',
+          'brand': '',
+          'addedTime': DateTime.now().toIso8601String(),
+          'predictionProbability': highestProbability,
+          'predictionSource': 'Render API + Yerel JSON',
+          'similarityScore': bestSimilarity
+        };
+        
+        return result;
+      } else {
+        print('JSON dosyasında eşleşen yemek bulunamadı, Render API sonucu kullanılıyor');
         
         // Hiçbir eşleşme bulunamadıysa, Render API sonucunu kullan
-        print('Hiçbir eşleşme bulunamadı, Render API sonucu kullanılıyor');
         final foodItem = convertToFoodItem(renderResult);
         foodItem['predictionProbability'] = highestProbability;
         foodItem['predictionSource'] = 'Render API (eşleşme yok)';
@@ -520,7 +585,7 @@ class FoodRecognitionService {
       }
     } catch (e, stackTrace) {
       // Hata durumunda
-      await ErrorService().logError(e, stackTrace, context: 'recognizeAndMatchWithFirestore');
+      await ErrorService().logError(e, stackTrace, context: 'recognizeAndMatchWithLocalData');
       print('Yemek tanıma ve eşleştirme hatası: $e');
       
       // Hata durumunda dummy veri döndür
@@ -528,5 +593,11 @@ class FoodRecognitionService {
       dummyData['predictionError'] = e.toString();
       return dummyData;
     }
+  }
+  
+  /// Eski Firestore metodu - uyumluluk için bırakıldı, artık yerel JSON kullanıyor
+  static Future<Map<String, dynamic>> recognizeAndMatchWithFirestore(Uint8List imageBytes, String fileName) async {
+    // Artık yerel JSON kullanıyoruz, bu metod sadece uyumluluk için kalıyor
+    return await recognizeAndMatchWithLocalData(imageBytes, fileName);
   }
 }

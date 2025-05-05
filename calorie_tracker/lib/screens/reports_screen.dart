@@ -288,10 +288,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final date = now.subtract(Duration(days: 6 - value.toInt()));
     final text = DateFormat('dd/MM').format(date);
 
-    return SideTitleWidget(
-      axisSide: meta.axisSide,
-      space: 8,
-      child: Text(text, style: TextStyle(fontSize: 10)),
+    return Text(
+      text, 
+      style: TextStyle(fontSize: 10),
     );
   }
 

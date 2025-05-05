@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:calorie_tracker/services/food_recognition_service.dart';
 import 'package:calorie_tracker/services/error_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert'; // Bu satırı diğer importların yanına ekleyin
+import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({Key? key}) : super(key: key);
@@ -577,7 +577,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                 elevation: 1,
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  title: Text(food['name'] ?? 'İsimsiz Yemek'),
+                  title: Text(food['name'] ?? food['foodName'] ?? 'İsimsiz Yemek'),
                   subtitle: Text('${food['calories']} kcal'),
                   trailing: Text(food['mealType'] ?? ''),
                   onTap: () {
@@ -660,9 +660,9 @@ Future<void> _processPickedImage(XFile? image) async {
       _processingProgress = 0.0;
     });
 
-    // Process the image with the food recognition service and match with Firestore
-    // Render'daki yemek tanıma projesi ile Firestore entegrasyonu
-    final result = await FoodRecognitionService.recognizeAndMatchWithFirestore(bytes, image.name);
+    // Process the image with the food recognition service and match with local JSON data
+    // Render'daki yemek tanıma projesi ile yerel JSON dosyası entegrasyonu
+    final result = await FoodRecognitionService.recognizeAndMatchWithLocalData(bytes, image.name);
     
     // Update controllers with the recognized food information
     _foodNameController.text = result['foodName'] ?? '';
@@ -703,8 +703,8 @@ Future<void> _processPickedImage(XFile? image) async {
       _recognizedFood = food;
       _showRecentFoods = false;
       
-      // Update controllers
-      _foodNameController.text = food['name'] ?? '';
+      // Update controllers - handle both 'name' and 'foodName' keys
+      _foodNameController.text = food['name'] ?? food['foodName'] ?? '';
       _caloriesController.text = food['calories']?.toString() ?? '';
       _carbsController.text = food['carbs']?.toString() ?? '';
       _proteinController.text = food['protein']?.toString() ?? '';
@@ -720,66 +720,93 @@ Future<void> _processPickedImage(XFile? image) async {
   Future<void> _addFoodToMeal() async {
     if (_recognizedFood == null) return;
     
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      setState(() {
-        _errorMessage = 'Kullanıcı oturumu açık değil';
-      });
-      return;
-    }
-    
     setState(() {
       _isUploading = true;
     });
     
     try {
-      // Create food data from current values
-      final foodData = {
-        'name': _foodNameController.text,
-        'calories': double.tryParse(_caloriesController.text) ?? 0,
-        'carbs': double.tryParse(_carbsController.text) ?? 0,
-        'protein': double.tryParse(_proteinController.text) ?? 0,
-        'fat': double.tryParse(_fatController.text) ?? 0,
-        'mealType': _selectedMealType,
-        'date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-        'timestamp': FieldValue.serverTimestamp(),
-        'userId': user.uid,
-      };
+      // Yemek verilerini hazırla
+      final String foodName = _foodNameController.text;
+      final double calories = double.tryParse(_caloriesController.text) ?? 0;
+      final double carbs = double.tryParse(_carbsController.text) ?? 0;
+      final double protein = double.tryParse(_proteinController.text) ?? 0;
+      final double fat = double.tryParse(_fatController.text) ?? 0;
+      final int weight = 100; // Varsayılan ağırlık
       
-      // Save to Firestore
-      final mealRef = FirebaseFirestore.instance.collection('meals').doc();
-      await mealRef.set(foodData);
+      // Format date as 'yyyy-MM-dd'
+      String date = DateFormat('yyyy-MM-dd').format(DateTime.now());
       
-      // Save to recent foods
-      await _saveRecentFood(foodData);
+      // Kullanıcı bilgisini al
+      final user = FirebaseAuth.instance.currentUser;
       
-      // Reset the form and show success message
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${foodData['name']} başarıyla eklendi'),
-          backgroundColor: Colors.green,
-        ),
-      );
-      
-      setState(() {
-        _pickedImage = null;
-        _imageBytes = null;
-        _recognizedFood = null;
-        _isUploading = false;
-      });
-      
-      // Refresh the screen to show the new state
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const CameraScreen()),
-      );
-      
+      if (user != null) {
+        // Firestore'a kaydet
+        await FirebaseFirestore.instance.collection('user_foods').add({
+          'userId': user.uid,
+          'date': date,
+          'foodName': foodName,
+          'calories': calories,
+          'carbs': carbs,
+          'fat': fat,
+          'protein': protein,
+          'mealType': _selectedMealType,
+          'timestamp': FieldValue.serverTimestamp(),
+          'weight': weight.toDouble(),
+        });
+        
+        // Yerel olarak da kaydet (son eklenenler listesi için)
+        final foodData = {
+          'name': foodName,
+          'foodName': foodName,
+          'calories': calories,
+          'carbs': carbs,
+          'protein': protein,
+          'fat': fat,
+          'mealType': _selectedMealType,
+          'date': date,
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+          'userId': user.uid,
+          'weight': weight.toDouble(),
+        };
+        
+        await _saveRecentFood(foodData);
+        
+        // Kullanıcıya başarı mesajı göster
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$foodName başarıyla eklendi'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        
+        // Formu sıfırla
+        setState(() {
+          _pickedImage = null;
+          _imageBytes = null;
+          _recognizedFood = null;
+          _isUploading = false;
+        });
+        
+        // Son eklenen yemekleri yeniden yükle
+        await _loadRecentFoods();
+        
+        // Yeni eklenen yemeğin görünmesi için state'i güncelle
+        setState(() {
+          _showRecentFoods = true;
+        });
+      } else {
+        // Kullanıcı giriş yapmamışsa hata göster
+        setState(() {
+          _isUploading = false;
+          _errorMessage = 'Yemek eklemek için giriş yapmalısınız';
+        });
+      }
     } catch (e, stackTrace) {
-  setState(() {
-    _isUploading = false;
-    _errorMessage = 'Yemek eklenirken bir sorun oluştu: $e';
-  });
-  ErrorService().logError(e, stackTrace, context: 'add_food_error');
-}
+      setState(() {
+        _isUploading = false;
+        _errorMessage = 'Yemek eklenirken bir sorun oluştu: $e';
+      });
+      ErrorService().logError(e, stackTrace, context: 'add_food_error');
+    }
   }
 }
