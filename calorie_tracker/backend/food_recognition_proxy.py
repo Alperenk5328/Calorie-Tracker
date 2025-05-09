@@ -5,8 +5,12 @@ import uvicorn
 from typing import Optional
 import base64
 from io import BytesIO
+from chatbot_service import router as chatbot_router
 
 app = FastAPI(title="Yemek Tanıma Proxy API")
+
+# Include chatbot router
+app.include_router(chatbot_router)
 
 # CORS ayarları - tüm kaynaklardan gelen isteklere izin ver
 app.add_middleware(

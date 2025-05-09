@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'reports_screen.dart';
 import 'setting_screen.dart';
 import 'camera_screen.dart';
+import 'chatbot_screen.dart';
 import 'package:calorie_tracker/services/error_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'dart:convert';
@@ -222,6 +223,36 @@ class _HomeContentState extends State<HomeContent> {
           _buildMealCard("Öğle Yemeği", Icons.lunch_dining, Colors.blue),
           _buildMealCard("Akşam Yemeği", Icons.dinner_dining, Colors.orange),
           _buildMealCard("Aperatifler/Diğer", Icons.fastfood, Colors.purple),
+          
+          // Chatbot navigation button
+          Card(
+            elevation: 5,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: InkWell(
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatbotScreen()));
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: Colors.green.withOpacity(0.2),
+                      child: const Icon(Icons.chat, color: Colors.green),
+                    ),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Text(
+                        "Chatbot ile Konuş",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios, color: Colors.green),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
