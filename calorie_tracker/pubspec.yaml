@@ -27,6 +27,7 @@ dependencies:
   flutter_cache_manager: ^3.3.0
   flutter_image_compress: ^2.4.0
   dio: ^5.4.1
+  mobile_scanner: ^4.0.0
   # Add any additional dependencies you might need here
 
 dev_dependencies:

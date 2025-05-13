@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:calorie_tracker/services/food_recognition_service.dart';
 import 'package:calorie_tracker/services/error_service.dart';
+import 'package:calorie_tracker/services/barcode_service.dart';
+import 'package:calorie_tracker/components/barcode_scanner_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -240,38 +242,104 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   }
 
   Widget _buildCameraButtons() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    return Column(
       children: [
-        Expanded(
-          child: ElevatedButton.icon(
-            icon: const Icon(Icons.camera_alt),
-            label: const Text('Kamera'),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.camera_alt),
+                label: const Text('Fotoğraf Çek'),
+                onPressed: _takePhoto,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
               ),
             ),
-            onPressed: _takePhoto,
-          ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.photo_library),
+                label: const Text('Galeriden Seç'),
+                onPressed: _pickImage,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: ElevatedButton.icon(
-            icon: const Icon(Icons.photo_library),
-            label: const Text('Galeri'),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            onPressed: _pickImage,
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+          icon: const Icon(Icons.qr_code_scanner),
+          label: const Text('Barkod ile Bul'),
+          onPressed: _scanBarcode,
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            backgroundColor: Colors.deepOrange,
+            foregroundColor: Colors.white,
           ),
         ),
       ],
     );
+  }
+  
+  // Barkod tarama fonksiyonu
+  void _scanBarcode() {
+    setState(() {
+      _errorMessage = '';
+    });
+    
+    // Barkod tarayıcıyı tam ekran göster
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (context) => Scaffold(
+          body: BarcodeScannerView(
+            onBarcodeDetected: (barcode) {
+              // Barkod tarayıcıyı kapat
+              Navigator.of(context).pop();
+              // Barkod ile ürün bilgisini getir
+              _getProductByBarcode(barcode);
+            },
+            onClose: () => Navigator.of(context).pop(),
+          ),
+        ),
+      ),
+    );
+  }
+  
+  // Barkod ile ürün bilgisini getir
+  Future<void> _getProductByBarcode(String barcode) async {
+    setState(() {
+      _isProcessing = true;
+      _processingProgress = 0.0;
+      _errorMessage = '';
+    });
+    
+    try {
+      // Barkod API'sinden ürün bilgisini al
+      final productInfo = await BarcodeService.getProductByBarcode(barcode);
+      
+      setState(() {
+        _isProcessing = false;
+        _recognizedFood = productInfo;
+        
+        // Besin değerlerini text controller'lara aktar
+        _foodNameController.text = productInfo['foodName'] ?? '';
+        _caloriesController.text = productInfo['calories']?.toString() ?? '';
+        _carbsController.text = productInfo['carbs']?.toString() ?? '';
+        _proteinController.text = productInfo['protein']?.toString() ?? '';
+        _fatController.text = productInfo['fat']?.toString() ?? '';
+      });
+    } catch (e, stackTrace) {
+      setState(() {
+        _isProcessing = false;
+        _errorMessage = 'Barkod ile ürün bulunamadı: $e';
+      });
+      ErrorService().logError(e, stackTrace, context: 'barcode_lookup_error');
+    }
   }
   
   Widget _buildErrorMessage() {
