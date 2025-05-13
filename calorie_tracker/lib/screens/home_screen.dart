@@ -5,10 +5,11 @@ import 'package:intl/intl.dart';
 import 'reports_screen.dart';
 import 'setting_screen.dart';
 import 'camera_screen.dart';
-import 'chatbot_screen.dart';
 import 'package:calorie_tracker/services/error_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -20,13 +21,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-
   final List<Widget> _pages = [
     HomeContent(),
     CameraScreen(),
     ReportsScreen(),
   ];
-
 
   bool _isContainerVisible = false;
 
@@ -223,36 +222,6 @@ class _HomeContentState extends State<HomeContent> {
           _buildMealCard("Öğle Yemeği", Icons.lunch_dining, Colors.blue),
           _buildMealCard("Akşam Yemeği", Icons.dinner_dining, Colors.orange),
           _buildMealCard("Aperatifler/Diğer", Icons.fastfood, Colors.purple),
-          
-          // Chatbot navigation button
-          Card(
-            elevation: 5,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: InkWell(
-              onTap: () {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatbotScreen()));
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: Colors.green.withOpacity(0.2),
-                      child: const Icon(Icons.chat, color: Colors.green),
-                    ),
-                    const SizedBox(width: 16),
-                    const Expanded(
-                      child: Text(
-                        "Chatbot ile Konuş",
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                      ),
-                    ),
-                    const Icon(Icons.arrow_forward_ios, color: Colors.green),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -477,8 +446,6 @@ class _HomeContentState extends State<HomeContent> {
     );
   }
 
-
-
   Future<void> _signOut() async {
     await FirebaseAuth.instance.signOut();
     if (mounted) {
@@ -503,63 +470,241 @@ class __ChatbotWidgetState extends State<_ChatbotWidget> {
     super.dispose();
   }
 
-  
+  // Helper method to fix encoding issues with Turkish characters
+  String _cleanTurkishText(String text) {
+    // First try a direct replacement of common problematic patterns
+    Map<String, String> directReplacements = {
+      'saÄlıklı': 'sağlıklı',
+      'saÄlık': 'sağlık',
+      'yaÅam': 'yaşam',
+      'konuÅan': 'konuşan',
+      'yardÄ±mcÄ±': 'yardımcı',
+      'KullanÄ±cÄ±lara': 'Kullanıcılara',
+      'uzmanÄ±yÄ±m': 'uzmanıyım',
+      'Ã¼': 'ü',
+      'Ã¶': 'ö',
+      'Ã§': 'ç',
+      'Ä±': 'ı',
+      'ÄŸ': 'ğ',
+      'Å': 'ş',
+      'Ã‡': 'Ç',
+      'Ã–': 'Ö',
+      'Åž': 'Ş',
+      'Ä°': 'İ',
+      'Ãœ': 'Ü',
+      'ÄŸ': 'ğ',
+    };
+    
+    // Apply direct replacements
+    String result = text;
+    directReplacements.forEach((key, value) {
+      result = result.replaceAll(key, value);
+    });
+    
+    // Character by character replacement for any remaining issues
+    // This is a more comprehensive approach for any characters we missed
+    Map<String, String> turkishChars = {
+      'ı': 'ı', 'İ': 'İ', 'ş': 'ş', 'Ş': 'Ş', 'ğ': 'ğ', 'Ğ': 'Ğ',
+      'ü': 'ü', 'Ü': 'Ü', 'ö': 'ö', 'Ö': 'Ö', 'ç': 'ç', 'Ç': 'Ç'
+    };
+    
+    // Replace any remaining problematic words
+    if (result.contains('saÄ')) {
+      result = result.replaceAll('saÄ', 'sağ');
+    }
+    
+    if (result.contains('yaÅ')) {
+      result = result.replaceAll('yaÅ', 'yaş');
+    }
+    
+    // Final cleanup for any remaining issues
+    result = result.replaceAll('Ä', 'ğ');
+    result = result.replaceAll('Å', 'ş');
+    
+    return result;
+  }
+
+  Future<void> sendMessage(String message) async {
+    if (message.trim().isEmpty) return;
+    
+    // Log user message to console
+    print("Kullanıcı mesajı: $message");
+    
+    setState(() {
+      _messages.insert(0, {"role": "user", "content": message});
+      _isLoading = true;
+    });
+
+    try {
+      // Use the appropriate server URL based on platform
+      String serverUrl = kIsWeb 
+          ? "http://localhost:8000/chatbot"  // Use localhost for web
+          : "http://10.0.2.2:8000/chatbot";   // For Android emulator
+      
+      // Create request headers
+      Map<String, String> headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Accept': 'application/json; charset=utf-8',
+      };
+      
+      // Add CORS headers for web
+      if (kIsWeb) {
+        headers.addAll({
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+          "Access-Control-Allow-Headers": "Origin, Content-Type, Accept",
+        });
+      }
+
+      final response = await http.post(
+        Uri.parse(serverUrl),
+        headers: headers,
+        body: jsonEncode({"message": message}),
+      );
+
+      if (response.statusCode == 200) {
+        // Use UTF-8 decoder explicitly to handle the response
+        final responseBody = utf8.decode(response.bodyBytes);
+        final responseData = jsonDecode(responseBody);
+        String botReply = responseData["reply"];
+        
+        // Extract text within quotes if it's a code snippet
+        if (botReply.contains("def ") || botReply.contains("```")) {
+          // First try double quotes
+          RegExp doubleQuoteRegex = RegExp(r'"([^"]*)"');
+          final doubleQuoteMatches = doubleQuoteRegex.allMatches(botReply);
+          
+          // Then try single quotes
+          RegExp singleQuoteRegex = RegExp(r"'([^']*)'");
+          final singleQuoteMatches = singleQuoteRegex.allMatches(botReply);
+          
+          List<String> quotedTexts = [];
+          
+          // Process double quotes
+          for (final match in doubleQuoteMatches) {
+            if (match.group(1) != null && match.group(1)!.isNotEmpty) {
+              quotedTexts.add(match.group(1)!);
+            }
+          }
+          
+          // Process single quotes
+          for (final match in singleQuoteMatches) {
+            if (match.group(1) != null && match.group(1)!.isNotEmpty) {
+              quotedTexts.add(match.group(1)!);
+            }
+          }
+          
+          if (quotedTexts.isNotEmpty) {
+            botReply = quotedTexts.join(" ");
+          } else {
+            // If no quotes found, try to clean up the code
+            botReply = botReply.replaceAll(RegExp(r'def .*?\(.*?\):'), '');
+            botReply = botReply.replaceAll(RegExp(r'return '), '');
+            botReply = botReply.replaceAll(RegExp(r'print\(.*?\)'), '');
+            // Remove code blocks formatting
+            botReply = botReply.replaceAll(RegExp(r'```[\w]*\n'), '');
+            botReply = botReply.replaceAll('```', '');
+          }
+        }
+        
+        // Clean up any remaining encoding issues
+        botReply = _cleanTurkishText(botReply);
+        
+        print("Chatbot cevabı: $botReply");
+        setState(() {
+          _messages.insert(0, {"role": "bot", "content": botReply});
+          _isLoading = false;
+        });
+      } else {
+        throw Exception('Failed to get response: ${response.statusCode}');
+      }
+    } catch (e) {
+      String errorMessage = "Üzgünüm, bir hata oluştu";
+      
+      // Provide more helpful error messages
+      if (e.toString().contains("Failed to fetch") || 
+          e.toString().contains("Connection refused") ||
+          e.toString().contains("Connection timed out")) {
+        errorMessage = "Sunucuya bağlanılamadı. Lütfen backend sunucusunun çalıştığından emin olun.";
+      } else if (e.toString().contains("404")) {
+        errorMessage = "API endpoint bulunamadı. Backend yapılandırmasını kontrol edin.";
+      }
+      
+      final errorResponse = "$errorMessage\n\nTeknik detay: $e";
+      print("Chatbot hatası: $errorResponse");
+      
+      setState(() {
+        _messages.insert(0, {"role": "bot", "content": errorResponse});
+        _isLoading = false;
+      });
+    }
+
+    _controller.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         Expanded(
-          child: ListView.builder(
-            reverse: true,
-            itemCount: _messages.length,
-            itemBuilder: (context, index) {
-              final msg = _messages[index];
-              final isUser = msg['role'] == 'user';
-              return Align(
-                alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  margin: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                  padding: EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isUser ? Colors.green[100] : Colors.blueGrey[100],
-                    borderRadius: BorderRadius.circular(12),
+          child: _messages.isEmpty 
+          ? Center(
+              child: Text(
+                "Sağlık ve beslenme hakkında sorularınızı sorun!",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+                textAlign: TextAlign.center,
+              ),
+            )
+          : ListView.builder(
+              reverse: true,
+              itemCount: _messages.length,
+              itemBuilder: (context, index) {
+                final msg = _messages[index];
+                final isUser = msg['role'] == 'user';
+                return Align(
+                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    margin: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                    padding: EdgeInsets.all(12),
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
+                    decoration: BoxDecoration(
+                      color: isUser ? Colors.blue[100] : Colors.green[100],
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(msg['content'] ?? ''),
                   ),
-                  child: Text(msg['content'] ?? ''),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
         ),
-        Divider(),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                decoration: InputDecoration(
-                  hintText: 'Mesajınızı yazın',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  decoration: InputDecoration(
+                    hintText: "Mesajınızı yazın",
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(10)),
+                    ),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  onSubmitted: (text) => sendMessage(text),
                 ),
               ),
-            ),
-            SizedBox(width: 8),
-            _isLoading
+              SizedBox(width: 8),
+              _isLoading
                 ? CircularProgressIndicator()
                 : IconButton(
-                    icon: Icon(Icons.send),
-                    onPressed: () {
-                      // Placeholder for message sending functionality
-                      if (_controller.text.trim().isNotEmpty) {
-                        setState(() {
-                          _messages.insert(0, {'role': 'user', 'content': _controller.text.trim()});
-                          _controller.clear();
-                        });
-                      }
-                    },
+                    icon: const Icon(Icons.send),
+                    onPressed: () => sendMessage(_controller.text),
                   ),
-          ],
-        ),
+            ],
+          ),
+        )
       ],
     );
   }
